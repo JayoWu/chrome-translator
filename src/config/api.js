@@ -72,6 +72,7 @@ export const OPT_TRANS_TENCENT = "Tencent"; // 腾讯翻译君 API
 export const OPT_TRANS_VOLCENGINE = "Volcengine"; // 火山翻译 API
 export const OPT_TRANS_YANDEX = "Yandex"; // Yandex Cloud Translate API
 export const OPT_TRANS_YANDEXFREE = "YandexFree"; // Yandex 免费网页翻译接口
+export const OPT_TRANS_CHATGPT = "ChatGPT"; // ChatGPT plan via local native host
 export const OPT_TRANS_OPENAI = "OpenAI"; // OpenAI 官方大模型 API 翻译
 export const OPT_TRANS_GEMINI = "Gemini"; // 谷歌 Gemini API 翻译 (原版接口形式)
 export const OPT_TRANS_GEMINI_2 = "Gemini2"; // 谷歌 Gemini API 翻译 (OpenAI 兼容接口形式)
@@ -110,6 +111,7 @@ export const OPT_ALL_TRANS_TYPES = [
   OPT_TRANS_EPHONEAI,
   OPT_TRANS_APIMART,
   OPT_TRANS_OPENAI,
+  OPT_TRANS_CHATGPT,
   OPT_TRANS_GEMINI,
   OPT_TRANS_GEMINI_2,
   OPT_TRANS_CLAUDE,
@@ -149,6 +151,7 @@ export const API_SPE_TYPES = {
     OPT_TRANS_EPHONEAI,
     OPT_TRANS_APIMART,
     OPT_TRANS_OPENAI,
+    OPT_TRANS_CHATGPT,
     OPT_TRANS_DEEPSEEK,
     OPT_TRANS_OPENCODEGO,
     OPT_TRANS_SILICONFLOW,
@@ -209,6 +212,7 @@ export const API_SPE_TYPES = {
     OPT_TRANS_TENCENT,
     OPT_TRANS_DEEPL,
     OPT_TRANS_OPENAI,
+    OPT_TRANS_CHATGPT,
     OPT_TRANS_GEMINI,
     OPT_TRANS_GEMINI_2,
     OPT_TRANS_CLAUDE,
@@ -251,6 +255,7 @@ export const API_SPE_TYPES = {
     OPT_TRANS_CEREBRAS,
     OPT_TRANS_ZAI,
     OPT_TRANS_OPENAI,
+    OPT_TRANS_CHATGPT,
     OPT_TRANS_GEMINI,
     OPT_TRANS_GEMINI_2,
     OPT_TRANS_CLAUDE,
@@ -274,6 +279,7 @@ export const API_SPE_TYPES = {
     OPT_TRANS_DEEPLFREE,
     OPT_TRANS_DEEPLX,
     OPT_TRANS_OPENAI,
+    OPT_TRANS_CHATGPT,
     OPT_TRANS_OLLAMA,
     OPT_TRANS_OPENROUTER,
   ]),
@@ -1123,6 +1129,7 @@ export const OPT_LANGS_TO_SPEC = {
   ]),
   [OPT_TRANS_EPHONEAI]: OPT_LANGS_SPEC_NAME,
   [OPT_TRANS_APIMART]: OPT_LANGS_SPEC_NAME,
+  [OPT_TRANS_CHATGPT]: OPT_LANGS_SPEC_NAME,
   [OPT_TRANS_OPENAI]: OPT_LANGS_SPEC_NAME,
   [OPT_TRANS_GEMINI]: OPT_LANGS_SPEC_NAME,
   [OPT_TRANS_GEMINI_2]: OPT_LANGS_SPEC_NAME,
@@ -1533,6 +1540,7 @@ const defaultApi = {
   placeholder: BUILTIN_PLACEHOLDERS[0], // 占位符
   placetag: BUILTIN_PLACETAGS[0], // 占位标签
   aiTerms: "", // AI智能专业术语（apiSetting.aiTerms，全路径生效：整页/划词/输入框/字幕；与规则级 #glossary 逐 key 合并时接口级覆盖同名）
+  autoProtectTechnicalTerms: false, // 请求前自动保护高置信度技术术语
   customHeader: "",
   customBody: "",
   reqHook: "", // request 钩子函数
@@ -1693,6 +1701,28 @@ const defaultApiOpts = {
     modelListUrl: "https://api.apimart.ai/v1/models",
     model: "gpt-5.6-luna",
     ...defaultAiApiOpts,
+  },
+  [OPT_TRANS_CHATGPT]: {
+    ...defaultApi,
+    ...defaultAiApiOpts,
+    url: "kiss-chatgpt://translate",
+    modelListUrl: "kiss-chatgpt://models",
+    useStream: true,
+    streamRenderMode: "segment",
+    model: "gpt-5.6-luna",
+    // Luna responds quickly to compact batches. Four batches in flight avoids
+    // serial page translation while keeping subscription usage predictable.
+    useBatchFetch: true,
+    batchInterval: 80,
+    batchSize: 20,
+    batchLength: 10000,
+    batchConcurrency: 4,
+    fetchLimit: 4,
+    fetchInterval: 0,
+    useContext: false,
+    contextSize: 0,
+    autoProtectTechnicalTerms: true,
+    httpTimeout: 180,
   },
   [OPT_TRANS_OPENAI]: {
     ...defaultApi,

@@ -80,8 +80,18 @@ jest.mock("./AudioBtn", () => {
   const React = require("react");
 
   return {
-    BrowserTtsBtn: () =>
-      React.createElement("button", { type: "button" }, "speak"),
+    BrowserTtsBtn: ({ text, lang, title }) =>
+      React.createElement(
+        "button",
+        {
+          type: "button",
+          "data-testid": "browser-tts",
+          "data-text": text,
+          "data-lang": lang,
+          title,
+        },
+        "speak"
+      ),
   };
 });
 
@@ -230,6 +240,33 @@ describe("TranForm startup settings", () => {
       toLang: "ja",
     });
     expect(textarea.value).toBe("Unsubmitted draft");
+  });
+});
+
+describe("TranForm source speech", () => {
+  let view;
+
+  afterEach(() => {
+    act(() => view.root.unmount());
+    view.host.remove();
+  });
+
+  test("offers to read the complete source text with its source language", () => {
+    view = renderTranForm({
+      text: "Give agents reusable instructions.",
+      fromLang: "en",
+      simpleStyle: false,
+    });
+
+    const speechButton = view.container.querySelector(
+      '.kt-translation-source [data-testid="browser-tts"]'
+    );
+    expect(speechButton).not.toBeNull();
+    expect(speechButton.dataset.text).toBe(
+      "Give agents reusable instructions."
+    );
+    expect(speechButton.dataset.lang).toBe("en");
+    expect(speechButton.title).toBe("read_original_aloud");
   });
 });
 

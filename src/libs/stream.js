@@ -136,6 +136,7 @@ export const createAsyncQueue = () => {
  */
 export function getStreamDelta(json, apiType) {
   switch (apiType) {
+    case "ChatGPT":
     case OPT_TRANS_OPENAI:
     case OPT_TRANS_DEEPSEEK:
     case OPT_TRANS_OPENCODEGO:

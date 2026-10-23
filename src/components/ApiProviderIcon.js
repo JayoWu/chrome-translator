@@ -40,6 +40,7 @@ import { browser, isOptions } from "../libs/browser";
 import { isGm } from "../libs/client";
 
 const API_ICON_FILES = {
+  ChatGPT: "OpenAI.svg",
   [OPT_TRANS_BUILTINAI]: "BuiltinAI.svg",
   [OPT_TRANS_GOOGLE]: "Google.svg",
   [OPT_TRANS_GOOGLE_2]: "Google.svg",

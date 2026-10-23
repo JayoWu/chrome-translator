@@ -1,3 +1,8 @@
+import {
+  handleChatGPTCommand,
+  streamChatGPTTranslation,
+} from "./libs/chatgptBackground";
+import { CHATGPT_URL } from "./libs/chatgpt";
 import browser from "webextension-polyfill";
 import { writeSiteRule } from "./libs/ruleEditorStorage";
 import {
@@ -725,6 +730,7 @@ const injectToCurrentTab = async (func, args) => {
 
 // 后台消息指令与对应处理器映射表
 const messageHandlers = {
+  "chatgpt-plan": handleChatGPTCommand,
   [MSG_GET_FRAME_ID]: (_args, sender) =>
     Number.isInteger(sender?.frameId) ? sender.frameId : undefined,
   [MSG_VALIDATE_DOCUMENT]: (args, sender) =>
@@ -836,7 +842,7 @@ browser?.contextMenus?.onClicked?.addListener?.(
  * @param {Port} port 专属长连接通信端口
  * @param {Object} args 流式请求参数 (包含接口 input, fetch 配置 init 等)
  */
-async function handleStreamFetch(port, args) {
+async function handleStreamFetch(port, args, sender) {
   const { input, init, opts } = args;
   const controller = new AbortController();
   let disconnected = false;
@@ -848,6 +854,23 @@ async function handleStreamFetch(port, args) {
   port.onDisconnect.addListener(handleDisconnect);
 
   try {
+    if (input === CHATGPT_URL) {
+      await streamChatGPTTranslation(JSON.parse(init.body), sender, {
+        signal: controller.signal,
+        onDelta: (data) => {
+          if (!disconnected) {
+            port.postMessage({
+              type: "delta",
+              data: JSON.stringify({
+                choices: [{ delta: { content: data } }],
+              }),
+            });
+          }
+        },
+      });
+      if (!disconnected) port.postMessage({ type: "done" });
+      return;
+    }
     for await (const chunk of fetchStreamNative(input, init, {
       httpTimeout: opts.httpTimeout,
       signal: controller.signal,
@@ -880,7 +903,7 @@ browser.runtime.onConnect.addListener((port) => {
   if (port.name === PORT_STREAM_FETCH) {
     port.onMessage.addListener((message) => {
       if (message.action === "start") {
-        handleStreamFetch(port, message.args);
+        handleStreamFetch(port, message.args, port.sender);
       }
     });
   }

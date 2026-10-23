@@ -15,6 +15,7 @@ jest.mock("@streamparser/json", () =>
 import { fetchStream } from "./fetch";
 import { clearFetchPool } from "./pool";
 import { requestStream } from "./requestStream";
+import { CHATGPT_URL } from "./chatgpt";
 
 describe("pooled stream lifecycle", () => {
   beforeEach(() => {
@@ -57,5 +58,28 @@ describe("pooled stream lifecycle", () => {
     });
     await expect(stream.next()).resolves.toEqual({ done: true });
     expect(requestStream).toHaveBeenCalledTimes(1);
+  });
+
+  test("keeps ChatGPT on the incremental stream transport", async () => {
+    requestStream.mockImplementation(async function* () {
+      yield '{"choices":[{"delta":{"content":"你"}}]}';
+      yield '{"choices":[{"delta":{"content":"好"}}]}';
+    });
+
+    const chunks = [];
+    for await (const chunk of fetchStream(
+      CHATGPT_URL,
+      { body: "{}" },
+      { signal: undefined }
+    )) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks).toHaveLength(2);
+    expect(requestStream).toHaveBeenCalledWith(
+      CHATGPT_URL,
+      { body: "{}" },
+      { signal: undefined }
+    );
   });
 });

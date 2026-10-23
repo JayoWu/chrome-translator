@@ -1,3 +1,4 @@
+import { CHATGPT_URL, chatgptCommand } from "./chatgpt";
 /**
  * @file fetch.js
  * @description 网络请求兼容入口。对外保留历史使用的 fetchData、fetchStream、fetchPatcher 等函数名，
@@ -40,6 +41,17 @@ export const fetchData = async (
     throw new Error("URL is empty");
   }
 
+  if (input === CHATGPT_URL) {
+    if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const response = await chatgptCommand(
+      "translate",
+      JSON.parse(init.body),
+      opts.signal
+    );
+    if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    return response;
+  }
+
   if (useCache) {
     const resCache = await getHttpCachePolyfill(input, init);
     if (resCache) {
@@ -75,6 +87,14 @@ export async function* fetchStream(
 ) {
   if (!input?.trim()) {
     throw new Error("URL is empty");
+  }
+
+  if (input === CHATGPT_URL) {
+    // The local helper already receives OpenAI SSE. Reuse the extension's
+    // long-lived stream port so completed translation segments can render
+    // before the whole response finishes.
+    yield* requestStream(input, init, opts);
+    return;
   }
 
   if (useCache) {

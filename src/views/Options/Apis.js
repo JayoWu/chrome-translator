@@ -1,3 +1,4 @@
+import ChatGPTLogin from "./ChatGPTLogin";
 import {
   useState,
   useEffect,
@@ -57,6 +58,7 @@ import {
   OPT_TRANS_EPHONEAI,
   OPT_TRANS_APIMART,
   OPT_TRANS_BUILTINAI,
+  OPT_TRANS_CHATGPT,
   OPT_TRANS_QWENMT,
   OPT_TRANS_YANDEX,
   OPT_TRANS_OPENROUTER,
@@ -556,6 +558,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
     folderId = "",
     sortOrder = 0,
     aiTerms = "",
+    autoProtectTechnicalTerms = true,
     thinkingMode = "disabled",
     thinkingEffort = "_default",
     batchPromptSlug = "",
@@ -688,7 +691,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
     const requestKey = `${apiSlug}|${modelListUrl}|${key}`;
     if (
       !modelListUrl?.trim() ||
-      !key?.trim() ||
+      (apiType !== "ChatGPT" && !key?.trim()) ||
       requestedModelListKeyRef.current === requestKey ||
       modelListStatus === "loading"
     ) {
@@ -856,8 +859,20 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
         />
       </Box>
 
+      {apiType === "ChatGPT" && (
+        <ChatGPTLogin
+          onAccountChange={() => {
+            requestedModelListKeyRef.current = "";
+            setModelOptions([]);
+            setModelListStatus("idle");
+            setModelListError("");
+            handleChange({ target: { name: "model", value: "" } });
+          }}
+        />
+      )}
       {(!API_SPE_TYPES.machine.has(apiType) || apiType === OPT_TRANS_QWENMT) &&
-        apiType !== OPT_TRANS_BUILTINAI && (
+        apiType !== OPT_TRANS_BUILTINAI &&
+        apiType !== "ChatGPT" && (
           <>
             <TextField
               size="small"
@@ -906,7 +921,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
 
       {(API_SPE_TYPES.ai.has(apiType) || apiType === OPT_TRANS_QWENMT) && (
         <>
-          {apiType !== OPT_TRANS_QWENMT && (
+          {apiType !== OPT_TRANS_QWENMT && apiType !== "ChatGPT" && (
             <TextField
               size="small"
               fullWidth
@@ -952,7 +967,8 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
               </Box>
               {apiType !== OPT_TRANS_QWENMT &&
                 apiType !== OPT_TRANS_GEMINI &&
-                apiType !== OPT_TRANS_GEMINI_2 && (
+                apiType !== OPT_TRANS_GEMINI_2 &&
+                apiType !== "ChatGPT" && (
                   <Box>
                     <ValidationInput
                       size="small"
@@ -971,7 +987,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
                     />
                   </Box>
                 )}
-              {apiType !== OPT_TRANS_QWENMT && (
+              {apiType !== OPT_TRANS_QWENMT && apiType !== "ChatGPT" && (
                 <Box>
                   <ValidationInput
                     size="small"
@@ -1483,7 +1499,23 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onCollapse, onDirtyChange }) {
             />
           )}
 
-          {apiType !== OPT_TRANS_BUILTINAI && (
+          {apiType === OPT_TRANS_CHATGPT && (
+            <TextField
+              select
+              size="small"
+              fullWidth
+              name="autoProtectTechnicalTerms"
+              value={autoProtectTechnicalTerms}
+              label={i18n("auto_protect_technical_terms")}
+              helperText={i18n("auto_protect_technical_terms_helper")}
+              onChange={handleChange}
+            >
+              <MenuItem value={true}>{i18n("enable")}</MenuItem>
+              <MenuItem value={false}>{i18n("disable")}</MenuItem>
+            </TextField>
+          )}
+
+          {apiType !== OPT_TRANS_BUILTINAI && apiType !== "ChatGPT" && (
             <>
               {" "}
               <CodeField

@@ -89,6 +89,7 @@ import {
   OPT_TRANS_BAIDU,
   OPT_TRANS_DEEPL,
   OPT_TRANS_DEEPLX,
+  OPT_TRANS_CHATGPT,
   OPT_TRANS_OPENAI,
   OPT_TRANS_QWENMT,
 } from "../config";
@@ -692,6 +693,85 @@ describe("apiTranslate prompt queue isolation", () => {
       handleTranslate,
       expect.objectContaining({ batchConcurrency: 1 })
     );
+  });
+
+  test("upgrades legacy ChatGPT settings to Luna, four concurrent batches and no context", async () => {
+    const legacySetting = {
+      ...DEFAULT_API_LIST.find((api) => api.apiType === OPT_TRANS_CHATGPT),
+      apiSlug: "chatgpt_legacy",
+      model: "",
+      useBatchFetch: false,
+      batchInterval: 400,
+      batchConcurrency: 10,
+      fetchLimit: 10,
+      fetchInterval: 100,
+      useContext: true,
+      contextSize: 10,
+    };
+
+    await apiTranslate({
+      text: "hello",
+      fromLang: "en",
+      toLang: "zh-CN",
+      apiSetting: legacySetting,
+      useCache: false,
+    });
+
+    expect(getBatchQueue).toHaveBeenCalledWith(
+      expect.stringMatching(/_4$/),
+      handleTranslate,
+      expect.objectContaining({ batchInterval: 80, batchConcurrency: 4 })
+    );
+    const taskOptions =
+      getBatchQueue.mock.results.at(-1).value.addTask.mock.calls[0][1];
+    expect(taskOptions.apiSetting).toEqual(
+      expect.objectContaining({
+        model: "gpt-5.6-luna",
+        useBatchFetch: true,
+        useStream: true,
+        streamRenderMode: "segment",
+        useContext: false,
+        contextSize: 0,
+        fetchLimit: 4,
+        fetchInterval: 0,
+      })
+    );
+  });
+
+  test("hard-protects fixed terms while leaving agent and token to ChatGPT", async () => {
+    const onStreamChunk = jest.fn();
+    const addTask = jest.fn(async (payload, options) => {
+      expect(payload).toBe(
+        "Give agents reusable instructions for {{KTT0}}. Count input tokens."
+      );
+      options.onStreamChunk({
+        id: 0,
+        text: "为 agents 提供可复用的 {{KTT0}} 说明。计算输入 tokens。",
+        isComplete: true,
+      });
+      return ["为 agents 提供可复用的 {{KTT0}} 说明。计算输入 tokens。", ""];
+    });
+    getBatchQueue.mockReturnValueOnce({ addTask });
+
+    const result = await apiTranslate({
+      text: "Give agents reusable instructions for 3DGS. Count input tokens.",
+      fromLang: "en",
+      toLang: "zh-CN",
+      apiSetting: {
+        ...DEFAULT_API_LIST.find((api) => api.apiType === OPT_TRANS_CHATGPT),
+        apiSlug: "chatgpt_terms",
+      },
+      onStreamChunk,
+      useCache: false,
+    });
+
+    const expected = "为 agents 提供可复用的 3DGS 说明。计算输入 tokens。";
+    expect(result.trText).toBe(expected);
+    expect(onStreamChunk).toHaveBeenCalledWith({
+      id: 0,
+      text: expected,
+      isComplete: true,
+    });
   });
 });
 

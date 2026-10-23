@@ -20,6 +20,7 @@ import {
   OPT_TRANS_EPHONEAI,
   OPT_TRANS_CEREBRAS,
   OPT_TRANS_CLAUDE,
+  OPT_TRANS_CHATGPT,
   OPT_TRANS_GEMINI,
   OPT_TRANS_GEMINI_2,
   OPT_TRANS_GOOGLE,
@@ -118,6 +119,27 @@ test("configures APIMart as a sponsor OpenAI-compatible translator", () => {
   expect(API_SPE_TYPES.context.has(OPT_TRANS_APIMART)).toBe(true);
   expect(API_SPE_TYPES.stream.has(OPT_TRANS_APIMART)).toBe(true);
   expect(API_SPE_TYPES.darkIcon.has(OPT_TRANS_APIMART)).toBe(true);
+});
+
+test("configures ChatGPT for incremental batches without context", () => {
+  const chatgpt = DEFAULT_API_LIST.find(
+    (api) => api.apiType === OPT_TRANS_CHATGPT
+  );
+
+  expect(chatgpt).toMatchObject({
+    model: "gpt-5.6-luna",
+    useBatchFetch: true,
+    useStream: true,
+    streamRenderMode: "segment",
+    batchConcurrency: 4,
+    fetchLimit: 4,
+    useContext: false,
+    contextSize: 0,
+    autoProtectTechnicalTerms: true,
+  });
+  expect(API_SPE_TYPES.batch.has(OPT_TRANS_CHATGPT)).toBe(true);
+  expect(API_SPE_TYPES.stream.has(OPT_TRANS_CHATGPT)).toBe(true);
+  expect(API_SPE_TYPES.context.has(OPT_TRANS_CHATGPT)).toBe(false);
 });
 
 test("configures QwenMT as a single-request machine translation API", () => {

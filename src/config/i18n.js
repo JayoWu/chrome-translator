@@ -1428,15 +1428,16 @@ const TERMINOLOGY_PLAYGROUND_I18N = {
     "{term} terimi eşleşmedi.",
     "Thuật ngữ {term} không được khớp."
   ),
-  terminology_playground_issue_single_wrong_replacement: terminologyPlaygroundText(
-    "术语 {term} 替换结果不正确。",
-    "Term {term} was replaced incorrectly.",
-    "術語 {term} 替換結果不正確。",
-    "用語 {term} の置換結果が正しくありません。",
-    "용어 {term}의 치환 결과가 올바르지 않습니다.",
-    "{term} terimi yanlış değiştirildi.",
-    "Thuật ngữ {term} bị thay thế sai."
-  ),
+  terminology_playground_issue_single_wrong_replacement:
+    terminologyPlaygroundText(
+      "术语 {term} 替换结果不正确。",
+      "Term {term} was replaced incorrectly.",
+      "術語 {term} 替換結果不正確。",
+      "用語 {term} の置換結果が正しくありません。",
+      "용어 {term}의 치환 결과가 올바르지 않습니다.",
+      "{term} terimi yanlış değiştirildi.",
+      "Thuật ngữ {term} bị thay thế sai."
+    ),
   terminology_playground_issue_conflict_long_not_hit: terminologyPlaygroundText(
     "长词 {long} 未被命中（短词 {short} 可能抢占）。",
     "Long term {long} was not matched (short term {short} may have taken over).",
@@ -1455,33 +1456,36 @@ const TERMINOLOGY_PLAYGROUND_I18N = {
     "Uzun terim {long}, kısa terim {short} tarafından kesildi (önekyazma saptandı).",
     "Thuật ngữ dài {long} bị thuật ngữ ngắn {short} cắt ngang (phát hiện ghi đè tiền tố)."
   ),
-  terminology_playground_issue_conflict_long_value_not_applied: terminologyPlaygroundText(
-    "长词 {long} 有译文但未被替换（仍为原文）。",
-    "Long term {long} has a translation but was not replaced (original text kept).",
-    "長詞 {long} 有譯文但未被替換（仍為原文）。",
-    "長い用語 {long} は訳があるのに置換されていません（原文のまま）。",
-    "긴 용어 {long}에 번역이 있는데도 치환되지 않았습니다(원문 유지).",
-    "Uzun terim {long} için çeviri var ama değiştirilmedi (öz metin korundu).",
-    "Thuật ngữ dài {long} có bản dịch nhưng không được thay thế (vẫn giữ nguyên văn)."
-  ),
-  terminology_playground_issue_conflict_long_no_value_replaced: terminologyPlaygroundText(
-    "长词 {long} 无译文但被替换为 \"{replacement}\"。",
-    "Long term {long} has no translation but was replaced with \"{replacement}\".",
-    "長詞 {long} 無譯文但被替換為「{replacement}」。",
-    "長い用語 {long} は訳がないのに「{replacement}」に置換されました。",
-    "긴 용어 {long}에 번역이 없는데도 \"{replacement}\"(으)로 치환되었습니다.",
-    "Çevirisi olmayan uzun terim {long}, \"{replacement}\" ile değiştirildi.",
-    "Thuật ngữ dài {long} không có bản dịch nhưng bị thay bằng \"{replacement}\"."
-  ),
-  terminology_playground_issue_conflict_short_value_not_applied: terminologyPlaygroundText(
-    "短词 {short} 有译文但未被替换（单独出现时）。",
-    "Short term {short} has a translation but was not replaced (standalone occurrence).",
-    "短詞 {short} 有譯文但未被替換（單獨出現時）。",
-    "短い用語 {short} は訳があるのに置換されていません（単独出現時）。",
-    "짧은 용어 {short}에 번역이 있는데도 치환되지 않았습니다(단독 출현 시).",
-    "Kısa terim {short} için çeviri var ama değiştirilmedi (tek başına geçtiğinde).",
-    "Thuật ngữ ngắn {short} có bản dịch nhưng không được thay thế (khi xuất hiện riêng lẻ)."
-  ),
+  terminology_playground_issue_conflict_long_value_not_applied:
+    terminologyPlaygroundText(
+      "长词 {long} 有译文但未被替换（仍为原文）。",
+      "Long term {long} has a translation but was not replaced (original text kept).",
+      "長詞 {long} 有譯文但未被替換（仍為原文）。",
+      "長い用語 {long} は訳があるのに置換されていません（原文のまま）。",
+      "긴 용어 {long}에 번역이 있는데도 치환되지 않았습니다(원문 유지).",
+      "Uzun terim {long} için çeviri var ama değiştirilmedi (öz metin korundu).",
+      "Thuật ngữ dài {long} có bản dịch nhưng không được thay thế (vẫn giữ nguyên văn)."
+    ),
+  terminology_playground_issue_conflict_long_no_value_replaced:
+    terminologyPlaygroundText(
+      '长词 {long} 无译文但被替换为 "{replacement}"。',
+      'Long term {long} has no translation but was replaced with "{replacement}".',
+      "長詞 {long} 無譯文但被替換為「{replacement}」。",
+      "長い用語 {long} は訳がないのに「{replacement}」に置換されました。",
+      '긴 용어 {long}에 번역이 없는데도 "{replacement}"(으)로 치환되었습니다.',
+      'Çevirisi olmayan uzun terim {long}, "{replacement}" ile değiştirildi.',
+      'Thuật ngữ dài {long} không có bản dịch nhưng bị thay bằng "{replacement}".'
+    ),
+  terminology_playground_issue_conflict_short_value_not_applied:
+    terminologyPlaygroundText(
+      "短词 {short} 有译文但未被替换（单独出现时）。",
+      "Short term {short} has a translation but was not replaced (standalone occurrence).",
+      "短詞 {short} 有譯文但未被替換（單獨出現時）。",
+      "短い用語 {short} は訳があるのに置換されていません（単独出現時）。",
+      "짧은 용어 {short}에 번역이 있는데도 치환되지 않았습니다(단독 출현 시).",
+      "Kısa terim {short} için çeviri var ama değiştirilmedi (tek başına geçtiğinde).",
+      "Thuật ngữ ngắn {short} có bản dịch nhưng không được thay thế (khi xuất hiện riêng lẻ)."
+    ),
   terminology_playground_issue_naive_prefix_cut: terminologyPlaygroundText(
     "长词 {long} 被短词 {short} 切割（检测到前缀误伤）。",
     "Long term {long} was cut by short term {short} (prefix overwrite detected).",
@@ -3870,6 +3874,24 @@ export const I18N = {
     tr: `1. Yapay Zekâ Destekli Akıllı Değiştirme, Düzenli Ifadeleri Desteklemez. 2. Birden Fazla Terim, Yeni Satır Veya Noktalı Virgül ";" Ile Ayrılmalıdır. 3. Terimler Ve Çeviriler, İngilizce Virgül "," Ile Ayrılmalıdır. 4. Çeviri Yoksa, Terim Çevrilmemiş Olarak Kabul Edilecektir."`,
     vi: '1. AI intelligent replacement does not support regular expressions.2. Separate multiple terms with newlines or semicolons ";". 3. Terms and translations are separated by English commas ",". 4. If there is no translation, the term will be deemed not to be translated.',
   },
+  auto_protect_technical_terms: {
+    zh: `自动保留技术术语`,
+    en: `Automatically preserve technical terms`,
+    zh_TW: `自動保留技術術語`,
+    ja: `技術用語を自動的に保持`,
+    ko: `기술 용어 자동 보존`,
+    tr: `Teknik terimleri otomatik koru`,
+    vi: `Tự động giữ nguyên thuật ngữ kỹ thuật`,
+  },
+  auto_protect_technical_terms_helper: {
+    zh: `在本地硬保护 3DGS、CUDA、PyTorch 和代码标识符；agents/token 等歧义词由模型仅根据当前翻译片段判断。不使用页面或会话上下文。`,
+    en: `Locally hard-protects 3DGS, CUDA, PyTorch and code identifiers. The model judges ambiguous terms such as agents/token only from the current source segments. No page or chat context is used.`,
+    zh_TW: `在本機硬性保護 3DGS、CUDA、PyTorch 和程式碼識別字；agents/token 等歧義詞由模型僅根據目前翻譯片段判斷。不使用頁面或對話上下文。`,
+    ja: `3DGS、CUDA、PyTorch、コード識別子はローカルで確実に保護し、agents/token などの曖昧な語は現在の翻訳部分だけからモデルが判断します。ページや会話のコンテキストは使用しません。`,
+    ko: `3DGS, CUDA, PyTorch와 코드 식별자는 로컬에서 확실히 보호하고, agents/token 같은 모호한 용어는 모델이 현재 번역 부분만 보고 판단합니다. 페이지나 대화 문맥은 사용하지 않습니다.`,
+    tr: `3DGS, CUDA, PyTorch ve kod tanımlayıcılarını yerel olarak kesin biçimde korur. agents/token gibi belirsiz terimleri model yalnızca geçerli çeviri parçalarından değerlendirir. Sayfa veya sohbet bağlamı kullanılmaz.`,
+    vi: `Bảo vệ cứng cục bộ 3DGS, CUDA, PyTorch và mã định danh. Model chỉ dựa trên các đoạn nguồn hiện tại để đánh giá các từ mơ hồ như agents/token. Không dùng ngữ cảnh trang hay hội thoại.`,
+  },
   text_ext_style: {
     zh: `译文附加样式`,
     en: `Translation additional styles`,
@@ -5482,6 +5504,15 @@ export const I18N = {
     ko: `소리내어 읽기`,
     tr: `Sesli oku`,
     vi: `Đọc to`,
+  },
+  read_original_aloud: {
+    zh: `朗读原文`,
+    en: `Read source aloud`,
+    zh_TW: `朗讀原文`,
+    ja: `原文を読み上げ`,
+    ko: `원문 소리내어 읽기`,
+    tr: `Kaynak metni sesli oku`,
+    vi: `Đọc to nguyên văn`,
   },
   swap_languages: {
     zh: `互换语言`,

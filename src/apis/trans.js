@@ -1,3 +1,4 @@
+import { CHATGPT_URL } from "../libs/chatgpt";
 import queryString from "query-string";
 import {
   OPT_TRANS_GOOGLE,
@@ -24,6 +25,7 @@ import {
   OPT_TRANS_YANDEX,
   OPT_TRANS_YANDEXFREE,
   OPT_TRANS_OPENAI,
+  OPT_TRANS_CHATGPT,
   OPT_TRANS_GEMINI,
   OPT_TRANS_GEMINI_2,
   OPT_TRANS_CLAUDE,
@@ -190,6 +192,9 @@ const buildContextBlock = (context) => {
   const c = String(context || "").trim();
   return c ? `Context: ${c}` : "";
 };
+
+const CHATGPT_TECHNICAL_TERM_POLICY =
+  "Keep standard technical terms, acronyms, model/product names, and code identifiers in their original form. Preserve ambiguous terms such as agent and token when they are used technically; translate them only when clearly used in an ordinary nontechnical sense. Judge only from the current source segments.";
 
 // 智能替换块级占位符：独立成行时展开或彻底抹除，行内时普通替换
 const renderBlockPlaceholder = (
@@ -1669,6 +1674,12 @@ const genReqFuncs = {
   [OPT_TRANS_BAIDU]: genBaidu,
   [OPT_TRANS_TENCENT]: genTencent,
   [OPT_TRANS_VOLCENGINE]: genVolcengine,
+  [OPT_TRANS_CHATGPT]: (args) => ({
+    // ChatGPT plan translation never replays assistant history.
+    ...genOpenAI({ ...args, hisMsgs: [] }),
+    url: CHATGPT_URL,
+    headers: {},
+  }),
   [OPT_TRANS_OPENAI]: genOpenAI,
   [OPT_TRANS_GEMINI]: genGemini,
   [OPT_TRANS_GEMINI_2]: genGemini2,
@@ -1747,6 +1758,7 @@ export const genTransReq = async ({ reqHook, ...args }) => {
     texts,
     glossary,
     aiTerms,
+    autoProtectTechnicalTerms,
     customHeader,
     customBody,
     events,
@@ -1763,7 +1775,11 @@ export const genTransReq = async ({ reqHook, ...args }) => {
   }
 
   if (API_SPE_TYPES.ai.has(apiType)) {
-    const docInfo = externalDocInfo || getDocInfo();
+    // The ChatGPT plan integration deliberately excludes page metadata,
+    // summaries and surrounding-paragraph context. Only the current batch,
+    // translation instructions and explicit glossary are sent.
+    const docInfo =
+      apiType === OPT_TRANS_CHATGPT ? {} : externalDocInfo || getDocInfo();
 
     let baseSystemPrompt = events
       ? buildSubtitleSystemPrompt({
@@ -1787,6 +1803,12 @@ export const genTransReq = async ({ reqHook, ...args }) => {
           docInfo,
           tone,
         });
+
+    if (apiType === OPT_TRANS_CHATGPT && autoProtectTechnicalTerms !== false) {
+      baseSystemPrompt = [baseSystemPrompt, CHATGPT_TECHNICAL_TERM_POLICY]
+        .filter(Boolean)
+        .join("\n");
+    }
 
     args.systemPrompt = baseSystemPrompt;
     args.userPrompt = events
@@ -1829,6 +1851,11 @@ export const genTransReq = async ({ reqHook, ...args }) => {
     } else if (body?.generationConfig) {
       body.generationConfig.responseMimeType = "application/json";
     }
+  }
+
+  // Member credentials and transport cannot be redirected by hooks/settings.
+  if (apiType === OPT_TRANS_CHATGPT) {
+    return genInit({ url: CHATGPT_URL, body, headers: {}, userMsg, method });
   }
 
   // 合并用户自定义headers和body
@@ -2011,6 +2038,7 @@ export const parseTransRes = async (
     }
     case OPT_TRANS_EPHONEAI:
     case OPT_TRANS_APIMART:
+    case OPT_TRANS_CHATGPT:
     case OPT_TRANS_OPENAI:
     case OPT_TRANS_DEEPSEEK:
     case OPT_TRANS_OPENCODEGO:
@@ -2120,6 +2148,7 @@ function parseDictRes(res, apiType) {
   switch (apiType) {
     case OPT_TRANS_EPHONEAI:
     case OPT_TRANS_APIMART:
+    case OPT_TRANS_CHATGPT:
     case OPT_TRANS_OPENAI:
     case OPT_TRANS_DEEPSEEK:
     case OPT_TRANS_OPENCODEGO:
@@ -2741,6 +2770,7 @@ export const handleSubtitle = async ({
   switch (apiType) {
     case OPT_TRANS_EPHONEAI:
     case OPT_TRANS_APIMART:
+    case OPT_TRANS_CHATGPT:
     case OPT_TRANS_OPENAI:
     case OPT_TRANS_DEEPSEEK:
     case OPT_TRANS_OPENCODEGO:
@@ -2960,6 +2990,7 @@ export const handleSummarize = async ({
   switch (apiType) {
     case OPT_TRANS_EPHONEAI:
     case OPT_TRANS_APIMART:
+    case OPT_TRANS_CHATGPT:
     case OPT_TRANS_OPENAI:
     case OPT_TRANS_DEEPSEEK:
     case OPT_TRANS_OPENCODEGO:

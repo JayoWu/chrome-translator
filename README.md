@@ -2,6 +2,8 @@
 
 [English](README.en.md) | [中文](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
+> 二次开发说明：本仓库基于原项目 [fishjar/kiss-translator](https://github.com/fishjar/kiss-translator) 进行修改，保留原项目的版权声明与开源许可。当前版本增加了 ChatGPT 会员翻译、本机助手、技术术语保护及划词原文朗读等功能。
+
 一个简约、开源的 [双语对照翻译扩展 & 油猴脚本](https://github.com/fishjar/kiss-translator)。
 
 [kiss-translator.webm](https://github.com/fishjar/kiss-translator/assets/1157624/f7ba8a5c-e4a8-4d5a-823a-5c5c67a0a47f)

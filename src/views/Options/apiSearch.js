@@ -13,6 +13,21 @@ import {
 export function supportsApiSearchTarget(api, target) {
   if (!api) return false;
   const type = api.apiType;
+  if (
+    type === "ChatGPT" &&
+    [
+      "api_url",
+      "api_key",
+      "model_list_url",
+      "api_max_tokens",
+      "api_temperature",
+      "custom_header",
+      "custom_body",
+      "api_request_hook",
+      "api_response_hook",
+    ].includes(target)
+  )
+    return false;
   if (["use_stream", "stream_render_mode"].includes(target))
     return API_SPE_TYPES.stream.has(type);
   if (["use_context", "context_size"].includes(target))

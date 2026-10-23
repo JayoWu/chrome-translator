@@ -13,6 +13,7 @@ import {
   MSG_BUILTINAI_DETECT,
   MSG_BUILTINAI_TRANSLATE,
   OPT_TRANS_BUILTINAI,
+  OPT_TRANS_CHATGPT,
   OPT_TRANS_QWENMT,
   URL_CACHE_SUBTITLE,
   URL_CACHE_CONTEXT,
@@ -49,6 +50,7 @@ import { normalizeHttpTimeout } from "../libs/request";
 import { getFetchPool } from "../libs/pool";
 import { trustedTypesHelper } from "../libs/trustedTypes";
 import { getDocInfo } from "../libs/docInfo";
+import { protectTechnicalTerms } from "../libs/technicalTerms";
 
 const PROMPT_CACHE_SALT = "prompt-cache";
 const PROMPT_CACHE_SCOPE_BATCH = "batch";
@@ -131,6 +133,9 @@ function getPromptCacheFields(apiSetting = {}, promptScope, glossary = {}) {
   }
 
   fields.push(apiSetting.tone || "", apiSetting.aiTerms || "");
+  if (apiSetting.apiType === OPT_TRANS_CHATGPT) {
+    fields.push(String(apiSetting.autoProtectTechnicalTerms !== false));
+  }
   const glossaryEntries = Object.entries(glossary || {}).sort();
   if (glossaryEntries.length) {
     fields.push(JSON.stringify(glossaryEntries));
@@ -725,6 +730,42 @@ export const apiTranslate = async ({
     throw new DOMException("The operation was aborted.", "AbortError");
   }
 
+  // Apply the latency and privacy contract at runtime as well as in defaults,
+  // so settings saved by the first ChatGPT build are upgraded immediately.
+  if (apiSetting.apiType === OPT_TRANS_CHATGPT) {
+    apiSetting = {
+      ...apiSetting,
+      model: apiSetting.model || "gpt-5.6-luna",
+      useBatchFetch: true,
+      useStream: true,
+      streamRenderMode: "segment",
+      useContext: false,
+      contextSize: 0,
+      batchInterval: Math.min(Number(apiSetting.batchInterval) || 80, 80),
+      // Keep a hard ceiling as well as a floor. Legacy/global settings may
+      // contain 8-10, which can overflow the native helper and cause rejects.
+      batchConcurrency: 4,
+      fetchLimit: 4,
+      fetchInterval: 0,
+      autoProtectTechnicalTerms: apiSetting.autoProtectTechnicalTerms !== false,
+    };
+  }
+
+  const technicalTermProtection =
+    apiSetting.apiType === OPT_TRANS_CHATGPT &&
+    apiSetting.autoProtectTechnicalTerms !== false
+      ? protectTechnicalTerms(text)
+      : { text, restore: (value) => value };
+  const requestText = technicalTermProtection.text;
+  const restoreTechnicalTerms = technicalTermProtection.restore;
+  const protectedStreamHandler = onStreamChunk
+    ? (chunk) =>
+        onStreamChunk({
+          ...chunk,
+          text: restoreTechnicalTerms(chunk?.text),
+        })
+    : undefined;
+
   const { apiType, apiSlug, useBatchFetch } = apiSetting;
   const langMap = OPT_LANGS_TO_SPEC[apiType] || OPT_LANGS_SPEC_DEFAULT;
   const fromMap = OPT_LANGS_FROM_SPEC[apiType] || langMap;
@@ -817,7 +858,7 @@ export const apiTranslate = async ({
       batchConcurrency: effectiveBatchConcurrency,
     });
 
-    translation = await queue.addTask(text, {
+    translation = await queue.addTask(requestText, {
       from,
       to,
       fromLang,
@@ -827,14 +868,14 @@ export const apiTranslate = async ({
       textFormat,
       apiSetting,
       usePool,
-      onStreamChunk,
+      onStreamChunk: protectedStreamHandler,
       docInfo,
       signal,
       capture,
     });
   } else {
     // 2.3 不支持批量翻译、需要单个请求执行的 API (如某些流式大模型 API)
-    const generator = handleTranslate([text], {
+    const generator = handleTranslate([requestText], {
       from,
       to,
       fromLang,
@@ -857,8 +898,8 @@ export const apiTranslate = async ({
 
       const isComplete = item.isComplete !== false;
       if (!isComplete) {
-        if (onStreamChunk) {
-          onStreamChunk({
+        if (protectedStreamHandler) {
+          protectedStreamHandler({
             id: item.id,
             text: item.partialText,
             isComplete: false,
@@ -867,8 +908,8 @@ export const apiTranslate = async ({
         continue;
       }
 
-      if (onStreamChunk) {
-        onStreamChunk({
+      if (protectedStreamHandler) {
+        protectedStreamHandler({
           id: item.id,
           text: item.result,
           isComplete: true,
@@ -890,6 +931,8 @@ export const apiTranslate = async ({
   } else if (typeof translation === "string") {
     trText = translation;
   }
+
+  trText = restoreTechnicalTerms(trText);
 
   if (!trText) {
     throw new Error("translate api got empty trtext");

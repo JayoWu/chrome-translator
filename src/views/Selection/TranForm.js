@@ -39,6 +39,7 @@ import DictCont from "./DictCont";
 import AiDictCont from "./AiDictCont";
 import SugCont from "./SugCont";
 import CopyBtn from "./CopyBtn";
+import { BrowserTtsBtn } from "./AudioBtn";
 import Zdic from "./Zdic";
 import { isValidWord, isSingleChineseChar } from "../../libs/utils";
 import { kissLog } from "../../libs/log";
@@ -201,11 +202,14 @@ export default function TranForm({
       releaseHeight();
     }
   }, [editText, releaseHeight]);
-  const setInputRef = useCallback((input) => {
-    inputRef.current = input;
-    textareaRef.current = input;
-    setIsShadowMenu(Boolean(input?.getRootNode()?.host));
-  }, [textareaRef]);
+  const setInputRef = useCallback(
+    (input) => {
+      inputRef.current = input;
+      textareaRef.current = input;
+      setIsShadowMenu(Boolean(input?.getRootNode()?.host));
+    },
+    [textareaRef]
+  );
   const selectMenuProps = useMemo(
     () => ({
       container: () => inputRef.current?.closest(".kt-m3-root"),
@@ -938,6 +942,13 @@ export default function TranForm({
                         >
                           <ContentPasteIcon fontSize="inherit" />
                         </IconButton>
+                      )}
+                      {editText.trim() && (
+                        <BrowserTtsBtn
+                          text={editText.trim()}
+                          lang={fromLang === "auto" ? deLang || "en" : fromLang}
+                          title={i18n("read_original_aloud")}
+                        />
                       )}
                       {text && editText.trim() === text && (
                         <IconButton

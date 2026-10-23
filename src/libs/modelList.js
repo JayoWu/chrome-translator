@@ -1,3 +1,4 @@
+import { chatgptCommand } from "./chatgpt";
 import { OPT_TRANS_GEMINI } from "../config/api";
 
 // 模型列表 URL 中可显式放置该占位符；存在占位符时不会额外注入 Authorization 头。
@@ -231,6 +232,9 @@ export async function fetchModelCatalog({
   key,
   httpTimeout,
 }) {
+  if (apiType === "ChatGPT") {
+    return { models: await chatgptCommand("models"), thinkingCapabilities: {} };
+  }
   // 动态 import 保持请求层延迟加载，避免纯解析单测导入本模块时牵出流式解析的 ESM 依赖。
   const { fetchHandle, fnPolyfill } = await import("./request");
   const request = createModelListRequest({ apiType, modelListUrl, key });
