@@ -9,7 +9,7 @@ $dataDir = Split-Path $installDir
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 & icacls.exe $dataDir /inheritance:r /grant:r "*${sid}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Cannot protect the local credential directory.' }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'host.mjs'), (Join-Path $PSScriptRoot 'protocol.mjs') -Destination $installDir -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'host.mjs'), (Join-Path $PSScriptRoot 'protocol.mjs'), (Join-Path $PSScriptRoot 'platform.mjs') -Destination $installDir -Force
 $origin = "chrome-extension://$ExtensionId/"
 @{origin=$origin} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $installDir 'allowed-origin.json') -Encoding utf8
 # Paths are resolved locally. Reject cmd expansion characters instead of interpolating them.

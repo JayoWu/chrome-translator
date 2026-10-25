@@ -1,18 +1,14 @@
 import { createServer } from "node:http";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
-import {
-  readFile,
-  writeFile,
-  mkdir,
-  rename,
-  unlink,
-  open,
-} from "node:fs/promises";
+import { readFile, writeFile, mkdir, unlink, open } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn, execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { unlinkSync, closeSync } from "node:fs";
+import {
+  getDataDir,
+  createCredentialStore,
+  openAuthorizationUrl,
+} from "./platform.mjs";
 import {
   AUTH,
   API,
@@ -23,64 +19,23 @@ import {
 } from "./protocol.mjs";
 
 const directory = dirname(fileURLToPath(import.meta.url));
-const dataDir = join(process.env.LOCALAPPDATA, "KissTranslatorChatGPT");
-const credentials = join(dataDir, "credentials.dpapi");
-const exec = promisify(execFile);
-const powershell = join(
-  process.env.SystemRoot,
-  "System32",
-  "WindowsPowerShell",
-  "v1.0",
-  "powershell.exe"
-);
+const dataDir = getDataDir();
+const credentialStore = createCredentialStore(dataDir);
 let record;
 let tokenRefresh;
-
-async function protect(value, decrypt = false) {
-  // Secret travels over stdin, never command-line arguments or stdout logs.
-  const code = `Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd()); $r=[Security.Cryptography.ProtectedData]::${decrypt ? "Unprotect" : "Protect"}($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([Convert]::ToBase64String($r))`;
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      powershell,
-      ["-NoProfile", "-NonInteractive", "-Command", code],
-      { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] }
-    );
-    let output = "";
-    child.stdout.on("data", (chunk) => {
-      output += chunk;
-    });
-    child.stderr.resume();
-    child.on("error", () =>
-      reject(new Error("Windows credential protection unavailable"))
-    );
-    child.on("exit", (status) =>
-      status === 0
-        ? resolve(Buffer.from(output, "base64"))
-        : reject(new Error("Windows credential protection failed"))
-    );
-    child.stdin.end(value.toString("base64"));
-  });
-}
 
 async function load() {
   if (record) return record;
   try {
-    record = JSON.parse(
-      (await protect(await readFile(credentials), true)).toString()
-    );
-  } catch (error) {
-    if (error.code !== "ENOENT")
-      throw new Error("无法读取本机加密凭据，请退出后重新登录。");
+    record = await credentialStore.load();
+  } catch {
+    throw new Error("无法读取本机加密凭据，请退出后重新登录。");
   }
   return record;
 }
 
 async function save(next) {
-  const temporary = `${credentials}.${randomUUID()}.tmp`;
-  await writeFile(temporary, await protect(Buffer.from(JSON.stringify(next))), {
-    mode: 0o600,
-  });
-  await rename(temporary, credentials);
+  await credentialStore.save(next);
   record = next;
 }
 
@@ -239,24 +194,13 @@ async function login() {
     code_challenge_method: "S256",
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
   });
-  if (previous?.client_id) {
-    if (previous.id_token) params.set("id_token_hint", previous.id_token);
-  } else params.set("agent_name_hint", "KISS Translator");
+  // Reauthorization can use the issued client ID without a token hint. Keep
+  // saved ID tokens out of the system browser launcher's command-line arguments.
+  if (!previous?.client_id) params.set("agent_name_hint", "KISS Translator");
   let timer;
   try {
     const url = `${AUTH}/api/accounts/authorize?${params}`;
-    // Base64 is data in a fixed script, avoiding shell interpretation of URL characters.
-    const encoded = Buffer.from(url).toString("base64");
-    await exec(
-      powershell,
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        `Start-Process ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}')))`,
-      ],
-      { windowsHide: true }
-    );
+    await openAuthorizationUrl(url);
     const result = await Promise.race([
       callback,
       new Promise((_, reject) => {
@@ -310,9 +254,7 @@ async function command({ command: name, body }, signal, onDelta) {
   if (name === "status") return status();
   if (name === "login") return login();
   if (name === "logout") {
-    await unlink(credentials).catch((error) => {
-      if (error.code !== "ENOENT") throw error;
-    });
+    await credentialStore.clear();
     record = undefined;
     return { signedIn: false };
   }
@@ -355,14 +297,18 @@ const settings = JSON.parse(
     ""
   )
 );
-if (process.platform !== "win32" || !process.argv.includes(settings.origin))
+if (
+  !["win32", "darwin"].includes(process.platform) ||
+  !/^chrome-extension:\/\/[a-p]{32}\/$/.test(settings.origin) ||
+  !process.argv.includes(settings.origin)
+)
   process.exit(1);
-await mkdir(dataDir, { recursive: true });
+await mkdir(dataDir, { recursive: true, mode: 0o700 });
 // Lifetime lock prevents concurrent refresh-token rotation across Chrome profiles.
 let lock;
 const lockPath = join(dataDir, "host.lock");
 try {
-  lock = await open(lockPath, "wx");
+  lock = await open(lockPath, "wx", 0o600);
 } catch {
   // Reclaim only a lock whose recorded process is demonstrably gone.
   const pid = Number(await readFile(lockPath, "utf8").catch(() => ""));
@@ -375,7 +321,7 @@ try {
   }
   await unlink(lockPath);
   try {
-    lock = await open(lockPath, "wx");
+    lock = await open(lockPath, "wx", 0o600);
   } catch {
     process.exit(1);
   }

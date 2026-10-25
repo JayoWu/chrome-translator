@@ -4,7 +4,7 @@ let port;
 let nextId = 0;
 const pending = new Map();
 const helperError =
-  "ChatGPT 本机助手未安装或已断开。请按 docs/CHATGPT-PLAN.md 安装后重试。";
+  "ChatGPT 本机助手未安装或已断开。请按安装包内 CHATGPT-PLAN.md 安装后重试。";
 
 const ownerOf = (sender) =>
   `${sender.tab?.id}:${sender.frameId}:${sender.documentId}:${sender.url}`;

@@ -1,6 +1,7 @@
 #!/usr/bin/env zx
 import { argv, quote, $, ProcessOutput } from "zx";
 import { copySubtitleSamplesToWeb } from "./subtitle-samples.mjs";
+import { copyChatGPTPlanToExtension } from "./chatgpt-plan-package.mjs";
 
 // 在 Windows 上使用 cmd.exe，避免 zx 默认使用 WSL bash 导致 node not found
 if (process.platform === "win32") {
@@ -62,6 +63,9 @@ try {
 
   // 3. 【后处理】 文件清理与移动
   console.log(chalk.gray(`Running post-build cleanups...`));
+
+  // Chrome/Edge 安装包同时提供本机助手及安装说明；其他目标不附带。
+  await copyChatGPTPlanToExtension(target, targetDir);
 
   // -----------------------------------------------------------------------
   // 场景 A: Chrome, Edge, Safari (标准扩展)
@@ -137,7 +141,9 @@ try {
 
     const { version } = await fs.readJson("package.json");
     await fs.writeFile(inDest("version.txt"), version);
-    console.log(chalk.green(`Version file generated: ${inDest("version.txt")}`));
+    console.log(
+      chalk.green(`Version file generated: ${inDest("version.txt")}`)
+    );
   }
 
   console.log(
