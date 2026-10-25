@@ -241,7 +241,7 @@ export const SETTINGS_SEARCH_KEYS = {
   ],
   about: [
     "settings_check_updates",
-    "settings_project_website",
+    "project_feedback",
     "settings_project_details",
   ],
 };

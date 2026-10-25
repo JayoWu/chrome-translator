@@ -1211,29 +1211,31 @@ describe("PopupCont capability parity", () => {
 
     const supportButton = Array.from(
       view.container.querySelectorAll("button")
-    ).find((button) => button.textContent.includes("popup_support"));
+    ).find((button) => button.textContent.includes("popup_feedback"));
 
     expect(supportButton).toBeUndefined();
-    expect(view.container.querySelector(".kt-popup-support")).toBeNull();
+    expect(view.container.querySelector(".kt-popup-project-links")).toBeNull();
     view.cleanup();
   });
 
-  test("preserves upstream review and support links in the content popup", async () => {
+  test("offers fork feedback and repository links in the content popup", async () => {
     const view = renderPopupCont({
       isContent: true,
       processActions: jest.fn(),
     });
     await flushEffects();
 
-    const supportLinks = view.container.querySelectorAll(".kt-popup-support a");
-    expect(supportLinks).toHaveLength(2);
-    expect(supportLinks[0].textContent).toContain("comment_support");
-    expect(supportLinks[0].href).toBe(
-      "https://chromewebstore.google.com/detail/kiss-translator/bdiifdefkgmcblbcghdlonllpjhhjgof/reviews"
+    const supportLinks = view.container.querySelectorAll(
+      ".kt-popup-project-links a"
     );
-    expect(supportLinks[1].textContent).toContain("appreciate_support");
+    expect(supportLinks).toHaveLength(2);
+    expect(supportLinks[0].textContent).toContain("project_feedback");
+    expect(supportLinks[0].href).toBe(
+      "https://github.com/1523369326/chrome-translator/issues"
+    );
+    expect(supportLinks[1].textContent).toContain("project_repository");
     expect(supportLinks[1].href).toBe(
-      "https://github.com/fishjar/kiss-translator#%E8%B5%9E%E8%B5%8F"
+      "https://github.com/1523369326/chrome-translator"
     );
     view.cleanup();
   });

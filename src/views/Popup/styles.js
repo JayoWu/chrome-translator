@@ -76,8 +76,8 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-header .MuiIconButton-root { width: 32px; height: 32px; flex: none; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--kt-onv); }
 .kt-popup-header .MuiIconButton-root svg { width: 20px; height: 20px; }
 .kt-popup-header .MuiIconButton-root:hover { background: var(--kt-sf2); }
-.kt-popup-header__sponsor.MuiIconButton-root { background: transparent; color: var(--kt-onv); }
-.kt-popup-header__sponsor.MuiIconButton-root:hover { background: var(--kt-sf2); }
+.kt-popup-header__feedback.MuiIconButton-root { background: transparent; color: var(--kt-onv); }
+.kt-popup-header__feedback.MuiIconButton-root:hover { background: var(--kt-sf2); }
 .kt-popup-tabs.MuiTabs-root { min-width: 0; min-height: 34px; flex: 0 1 auto; margin: 0 0 0 2px; padding: 3px; border-radius: 12px; background: var(--kt-sf2); }
 .kt-popup-tabs .MuiTabs-flexContainer { gap: 2px; }
 .kt-popup-tabs .MuiTabs-indicator { display: none; }

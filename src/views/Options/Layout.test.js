@@ -282,6 +282,14 @@ describe("fetchLatestVersion", () => {
     global.fetch = originalFetch;
   });
 
+  test("skips network checks when this build has no configured version feed", async () => {
+    process.env.REACT_APP_VERSION_URL = "";
+    process.env.REACT_APP_VERSION_URL_GITHUB = "";
+
+    await expect(fetchLatestVersion()).resolves.toBe("");
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   test("retries the GitHub URL once when the primary URL fails", async () => {
     global.fetch
       .mockResolvedValueOnce({ ok: false, status: 502 })

@@ -64,6 +64,8 @@ export async function fetchLatestVersion({ signal, now = Date.now } = {}) {
     process.env.REACT_APP_VERSION_URL,
     process.env.REACT_APP_VERSION_URL_GITHUB,
   ].filter(Boolean);
+  // A fork may not have published its own update feed yet.
+  if (!versionUrls.length) return "";
   let lastError;
 
   for (const versionUrl of versionUrls) {

@@ -1,5 +1,4 @@
-export const REVIEW_URL =
-  "https://chromewebstore.google.com/detail/kiss-translator/bdiifdefkgmcblbcghdlonllpjhhjgof/reviews";
+import { URL_PROJECT, URL_PROJECT_ISSUES } from "../../config/url";
 
-export const SUPPORT_URL =
-  "https://github.com/fishjar/kiss-translator#%E8%B5%9E%E8%B5%8F";
+export const FEEDBACK_URL = URL_PROJECT_ISSUES;
+export const PROJECT_URL = URL_PROJECT;

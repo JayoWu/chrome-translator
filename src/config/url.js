@@ -14,6 +14,9 @@ export const URL_CACHE_DICT = `https://${APP_LCNAME}/dict`; // AI 词典结果�
 export const URL_CACHE_CONTEXT = `https://${APP_LCNAME}/context`; // 智能上下文分析结果缓存 Key
 
 // --- 外部相关的开源仓库及文档地址 ---
+export const URL_PROJECT = "https://github.com/1523369326/chrome-translator";
+export const URL_PROJECT_ISSUES = `${URL_PROJECT}/issues`;
+export const URL_PROJECT_MAINTAINER = "https://github.com/1523369326";
 export const URL_KISS_WORKER = "https://github.com/fishjar/kiss-worker"; // CF Worker 同步服务项目地址
 export const URL_GITHUB_GIST_TOKEN =
   "https://github.com/settings/personal-access-tokens"; // GitHub Fine-grained Token 设置页
@@ -22,4 +25,4 @@ export const URL_KISS_RULES = "https://github.com/fishjar/kiss-rules"; // 网页
 export const URL_KISS_RULES_NEW_ISSUE =
   "https://github.com/fishjar/kiss-rules/issues/new"; // 反馈网页翻译规则故障的 Issue 链接
 export const URL_RAW_PREFIX =
-  "https://raw.githubusercontent.com/fishjar/kiss-translator/master"; // 访问 GitHub 原始文件的 URL 前缀 (用于拉取最新的 README 等)
+  "https://raw.githubusercontent.com/1523369326/chrome-translator/main";

@@ -65,7 +65,7 @@ import PopupMenu from "./PopupMenu";
 import GlobalFeatures from "./GlobalFeatures";
 import { queryPopupData } from "./loadData";
 import { useConfirmedPopupUpdate } from "./useConfirmedPopupUpdate";
-import { REVIEW_URL, SUPPORT_URL } from "./supportLinks";
+import { FEEDBACK_URL, PROJECT_URL } from "./supportLinks";
 import { getEnabledApis, resolveApiSelection } from "../../libs/apiSelection";
 
 const isTouchAction = (action) =>
@@ -1260,12 +1260,12 @@ export default function PopupCont({
           >
             {i18n("popup_all_settings")}
           </button>
-          <div className="kt-popup-support">
-            <a href={REVIEW_URL} target="_blank" rel="noopener noreferrer">
-              {i18n("comment_support")}
+          <div className="kt-popup-project-links">
+            <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer">
+              {i18n("project_feedback")}
             </a>
-            <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
-              {i18n("appreciate_support")}
+            <a href={PROJECT_URL} target="_blank" rel="noopener noreferrer">
+              {i18n("project_repository")}
             </a>
           </div>
         </>

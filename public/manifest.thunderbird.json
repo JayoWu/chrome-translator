@@ -4,8 +4,8 @@
   "description": "__MSG_app_description__",
   "version": "2.1.0",
   "default_locale": "en",
-  "author": "Gabe<yugang2002@gmail.com>",
-  "homepage_url": "https://github.com/fishjar/kiss-translator",
+  "author": "FeiNiao (@1523369326)",
+  "homepage_url": "https://github.com/1523369326/chrome-translator",
   "browser_specific_settings": {
     "gecko": {
       "id": "yugang2002@gmail.com",

@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import Header from "./Header";
-import { REVIEW_URL, SUPPORT_URL } from "./supportLinks";
+import { FEEDBACK_URL, PROJECT_URL } from "./supportLinks";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -12,7 +12,7 @@ jest.mock("../../hooks/I18n", () => ({
 
 jest.mock("../../components/Logo", () => () => null);
 
-describe("Popup Header support menu", () => {
+describe("Popup Header project menu", () => {
   let container;
   let root;
   let originalWindowOpen;
@@ -31,20 +31,20 @@ describe("Popup Header support menu", () => {
     window.open = originalWindowOpen;
   });
 
-  test("places Sponsor before the window and settings actions", () => {
+  test("places feedback before the window and settings actions", () => {
     act(() => {
       root.render(
         <Header openSeparateWindow={jest.fn()} openSettings={jest.fn()} />
       );
     });
 
-    const sponsor = container.querySelector('[aria-label="popup_support"]');
+    const feedback = container.querySelector('[aria-label="popup_feedback"]');
     const separate = container.querySelector(
       '[aria-label="open_separate_window"]'
     );
     const settings = container.querySelector('[aria-label="setting"]');
 
-    expect(sponsor.compareDocumentPosition(separate)).toBe(
+    expect(feedback.compareDocumentPosition(separate)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );
     expect(separate.compareDocumentPosition(settings)).toBe(
@@ -52,30 +52,30 @@ describe("Popup Header support menu", () => {
     );
   });
 
-  test("keeps review and sponsorship actions in an anchored menu", () => {
+  test("keeps feedback and repository actions in an anchored menu", () => {
     act(() => {
       root.render(
         <Header openSeparateWindow={jest.fn()} openSettings={jest.fn()} />
       );
     });
 
-    const sponsor = container.querySelector('[aria-label="popup_support"]');
-    act(() => sponsor.click());
+    const feedback = container.querySelector('[aria-label="popup_feedback"]');
+    act(() => feedback.click());
 
     const menuItems = document.body.querySelectorAll('[role="menuitem"]');
     expect(menuItems).toHaveLength(2);
-    expect(menuItems[0].textContent).toContain("comment_support");
-    expect(menuItems[1].textContent).toContain("appreciate_support");
+    expect(menuItems[0].textContent).toContain("project_feedback");
+    expect(menuItems[1].textContent).toContain("project_repository");
 
     act(() => menuItems[1].click());
     expect(window.open).toHaveBeenCalledWith(
-      SUPPORT_URL,
+      PROJECT_URL,
       "_blank",
       "noopener,noreferrer"
     );
   });
 
-  test("opens the upstream store review page", () => {
+  test("opens the fork issue tracker", () => {
     act(() => {
       root.render(
         <Header openSeparateWindow={jest.fn()} openSettings={jest.fn()} />
@@ -85,11 +85,11 @@ describe("Popup Header support menu", () => {
     expect(container.querySelector(".kt-popup-brand-button").title).toBe(
       `${process.env.REACT_APP_NAME || "KISS Translator"} v${process.env.REACT_APP_VERSION}`
     );
-    act(() => container.querySelector('[aria-label="popup_support"]').click());
+    act(() => container.querySelector('[aria-label="popup_feedback"]').click());
     act(() => document.body.querySelector('[role="menuitem"]').click());
 
     expect(window.open).toHaveBeenCalledWith(
-      REVIEW_URL,
+      FEEDBACK_URL,
       "_blank",
       "noopener,noreferrer"
     );

@@ -1,9 +1,10 @@
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
-import RateReviewRoundedIcon from "@mui/icons-material/RateReviewRounded";
+import BugReportRoundedIcon from "@mui/icons-material/BugReportRounded";
+import FeedbackRoundedIcon from "@mui/icons-material/FeedbackRounded";
+import GitHubIcon from "@mui/icons-material/GitHub";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
-import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
 import IconButton from "@mui/material/IconButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
@@ -11,7 +12,7 @@ import MenuItem from "@mui/material/MenuItem";
 import { useState } from "react";
 import Logo from "../../components/Logo";
 import { useI18n } from "../../hooks/I18n";
-import { REVIEW_URL, SUPPORT_URL } from "./supportLinks";
+import { FEEDBACK_URL, PROJECT_URL } from "./supportLinks";
 import PopupMenu from "./PopupMenu";
 
 export default function Header({
@@ -22,18 +23,14 @@ export default function Header({
 }) {
   const i18n = useI18n();
   const appName = process.env.REACT_APP_NAME || "KISS Translator";
-  const [supportAnchor, setSupportAnchor] = useState(null);
+  const [feedbackAnchor, setFeedbackAnchor] = useState(null);
 
   const handleHomepage = () => {
-    window.open(
-      process.env.REACT_APP_HOMEPAGE,
-      "_blank",
-      "noopener,noreferrer"
-    );
+    window.open(PROJECT_URL, "_blank", "noopener,noreferrer");
   };
 
-  const openSupportLink = (url) => {
-    setSupportAnchor(null);
+  const openProjectLink = (url) => {
+    setFeedbackAnchor(null);
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
@@ -73,17 +70,17 @@ export default function Header({
         <>
           <span className="kt-popup-header__actions">
             <IconButton
-              className="kt-popup-header__sponsor"
-              title={i18n("popup_support")}
-              aria-label={i18n("popup_support")}
+              className="kt-popup-header__feedback"
+              title={i18n("popup_feedback")}
+              aria-label={i18n("popup_feedback")}
               aria-controls={
-                supportAnchor ? "kt-popup-support-menu" : undefined
+                feedbackAnchor ? "kt-popup-feedback-menu" : undefined
               }
-              aria-expanded={supportAnchor ? "true" : undefined}
+              aria-expanded={feedbackAnchor ? "true" : undefined}
               aria-haspopup="menu"
-              onClick={(event) => setSupportAnchor(event.currentTarget)}
+              onClick={(event) => setFeedbackAnchor(event.currentTarget)}
             >
-              <VolunteerActivismRoundedIcon />
+              <FeedbackRoundedIcon />
             </IconButton>
             <IconButton
               onClick={openSeparateWindow}
@@ -101,25 +98,25 @@ export default function Header({
             </IconButton>
           </span>
           <PopupMenu
-            id="kt-popup-support-menu"
-            anchorEl={supportAnchor}
-            open={Boolean(supportAnchor)}
-            onClose={() => setSupportAnchor(null)}
-            ariaLabel={i18n("popup_support")}
+            id="kt-popup-feedback-menu"
+            anchorEl={feedbackAnchor}
+            open={Boolean(feedbackAnchor)}
+            onClose={() => setFeedbackAnchor(null)}
+            ariaLabel={i18n("popup_feedback")}
             align="right"
             estimatedHeight={96}
           >
-            <MenuItem onClick={() => openSupportLink(REVIEW_URL)}>
+            <MenuItem onClick={() => openProjectLink(FEEDBACK_URL)}>
               <ListItemIcon>
-                <RateReviewRoundedIcon fontSize="small" />
+                <BugReportRoundedIcon fontSize="small" />
               </ListItemIcon>
-              <ListItemText>{i18n("comment_support")}</ListItemText>
+              <ListItemText>{i18n("project_feedback")}</ListItemText>
             </MenuItem>
-            <MenuItem onClick={() => openSupportLink(SUPPORT_URL)}>
+            <MenuItem onClick={() => openProjectLink(PROJECT_URL)}>
               <ListItemIcon>
-                <VolunteerActivismRoundedIcon fontSize="small" />
+                <GitHubIcon fontSize="small" />
               </ListItemIcon>
-              <ListItemText>{i18n("appreciate_support")}</ListItemText>
+              <ListItemText>{i18n("project_repository")}</ListItemText>
             </MenuItem>
           </PopupMenu>
         </>

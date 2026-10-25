@@ -98,7 +98,7 @@ test("configures the official and free Yandex translators", () => {
   expect(OPT_LANGS_FROM_SPEC[OPT_TRANS_YANDEXFREE].get("auto")).toBe("");
 });
 
-test("configures APIMart as a sponsor OpenAI-compatible translator", () => {
+test("configures APIMart as an OpenAI-compatible translator", () => {
   const apimart = DEFAULT_API_LIST.find(
     (api) => api.apiType === OPT_TRANS_APIMART
   );
@@ -112,7 +112,6 @@ test("configures APIMart as a sponsor OpenAI-compatible translator", () => {
     useBatchFetch: true,
     useStream: true,
   });
-  expect(API_SPE_TYPES.sponsors.has(OPT_TRANS_APIMART)).toBe(true);
   expect(API_SPE_TYPES.ai.has(OPT_TRANS_APIMART)).toBe(true);
   expect(API_SPE_TYPES.mulkeys.has(OPT_TRANS_APIMART)).toBe(true);
   expect(API_SPE_TYPES.batch.has(OPT_TRANS_APIMART)).toBe(true);

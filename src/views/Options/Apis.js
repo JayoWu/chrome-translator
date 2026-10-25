@@ -17,7 +17,6 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
 import { useI18n } from "../../hooks/I18n";
 import Typography from "@mui/material/Typography";
-import StarIcon from "@mui/icons-material/Star";
 import AddIcon from "@mui/icons-material/Add";
 import SwapVertIcon from "@mui/icons-material/SwapVert";
 import PushPinIcon from "@mui/icons-material/PushPin";
@@ -2196,7 +2195,7 @@ export default function Apis() {
           <br />
           {i18n("about_api_4")}
           <Link
-            href="https://github.com/fishjar/kiss-translator/blob/master/custom-api_v2.md"
+            href="https://github.com/1523369326/chrome-translator/blob/main/custom-api_v2.md"
             target="_blank"
           >
             {i18n("goto_custom_api_example")}
@@ -2351,9 +2350,6 @@ export default function Apis() {
                 <Box component="span" sx={{ flex: 1 }}>
                   {apiOption.label}
                 </Box>
-                {API_SPE_TYPES.sponsors.has(apiOption.type) && (
-                  <StarIcon color="warning" sx={{ marginLeft: "0.2em" }} />
-                )}
               </MenuItem>
             ))}
           </Menu>

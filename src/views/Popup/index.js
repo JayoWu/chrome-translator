@@ -43,7 +43,7 @@ import { POPUP_STYLES } from "./styles";
 import { usePopupPage } from "./usePopupPage";
 import usePopupPageHeight from "./usePopupPageHeight";
 import PopupTextPanel from "./PopupTextPanel";
-import { REVIEW_URL, SUPPORT_URL } from "./supportLinks";
+import { FEEDBACK_URL, PROJECT_URL } from "./supportLinks";
 
 /**
  * Fit a newly opened separate window after measuring its rendered content.
@@ -627,18 +627,18 @@ export default function Popup() {
               <Button
                 variant="text"
                 onClick={() => {
-                  window.open(REVIEW_URL, "_blank", "noopener,noreferrer");
+                  window.open(FEEDBACK_URL, "_blank", "noopener,noreferrer");
                 }}
               >
-                {i18n("comment_support")}
+                {i18n("project_feedback")}
               </Button>
               <Button
                 variant="text"
                 onClick={() => {
-                  window.open(SUPPORT_URL, "_blank", "noopener,noreferrer");
+                  window.open(PROJECT_URL, "_blank", "noopener,noreferrer");
                 }}
               >
-                {i18n("appreciate_support")}
+                {i18n("project_repository")}
               </Button>
               <Button variant="text" onClick={handleOpenSetting}>
                 {i18n("setting")}
