@@ -102,7 +102,7 @@ export default function Tranbox() {
     boxOffsetX = 0,
     boxOffsetY = 10,
     hideTranBtn = false,
-    hideClickAway = false,
+    hideClickAway = true,
     simpleStyle = false,
     followSelection = false,
     autoHeight = false,

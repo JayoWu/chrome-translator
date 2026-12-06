@@ -546,11 +546,9 @@ export default function useSelectionController({
   useEffect(() => {
     if (!hideClickAway) return;
 
-    const handleHideBox = () => {
-      const selection = window.getSelection();
-      if (selection && selection.toString().trim() !== "") {
-        return; // Ignore click away if user is selecting text on the page
-      }
+    const handleHideBox = (e) => {
+      // Keep panel controls and the click that opens the panel interactive.
+      if (isTranboxEvent(e) || isTranButtonEvent(e)) return;
       setShowBox(false);
     };
     window.addEventListener("click", handleHideBox);

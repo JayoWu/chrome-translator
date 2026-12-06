@@ -67,6 +67,7 @@ function TestController({
   btnOffsetX = 0,
   btnOffsetY = 0,
   tranboxInteractMode = "-",
+  hideClickAway = false,
   followSelection = false,
   boxOffsetY = 0,
   boxSize = { w: 320, h: 240 },
@@ -91,7 +92,7 @@ function TestController({
     boxOffsetY,
     boxSize,
     setBoxPosition,
-    hideClickAway: false,
+    hideClickAway,
   });
 
   useEffect(() => {
@@ -245,6 +246,55 @@ describe("useSelectionController", () => {
     act(() => {
       controller.root.unmount();
     });
+  });
+
+  test.each([true, false])(
+    "outside clicks respect hideClickAway=%s even while text stays selected",
+    (hideClickAway) => {
+      const controller = renderController({ hideClickAway });
+      currentSelection = makeSelection("library", createParagraph("library"));
+
+      act(() => controller.state.handleOpenTranbox("library"));
+      act(() => document.body.click());
+
+      expect(controller.state.showBox).toBe(!hideClickAway);
+      act(() => controller.root.unmount());
+    }
+  );
+
+  test.each(["span", "button", "textarea"])(
+    "clicking a panel %s inside its shadow root keeps the panel open",
+    (tagName) => {
+      const controller = renderController({ hideClickAway: true });
+      const { wrapper } = createPanelTarget();
+      const target = document.createElement(tagName);
+      wrapper.appendChild(target);
+
+      act(() => controller.state.handleOpenTranbox("library"));
+      act(() => target.click());
+
+      expect(controller.state.showBox).toBe(true);
+      act(() => controller.root.unmount());
+    }
+  );
+
+  test("the translation button's opening click keeps the panel open", () => {
+    const controller = renderController({ hideClickAway: true });
+    const { wrapper } = createPanelTarget();
+    const button = document.createElement("button");
+    button.className = "KT-tranbtn";
+    wrapper.appendChild(button);
+    button.addEventListener("mouseup", () => {
+      controller.state.handleOpenTranbox("library");
+    });
+
+    act(() =>
+      button.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }))
+    );
+    act(() => button.click());
+
+    expect(controller.state.showBox).toBe(true);
+    act(() => controller.root.unmount());
   });
 
   test("keeps existing context when a later page mouseup has an empty selection", async () => {

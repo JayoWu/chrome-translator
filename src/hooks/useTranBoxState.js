@@ -47,7 +47,7 @@ export default function useTranBoxState(tranboxSetting) {
   // 解构获取翻译面板的初始参数设置项
   const {
     simpleStyle: initSimpleStyle = false,
-    hideClickAway: initHideClickAway = false,
+    hideClickAway: initHideClickAway = true,
     followSelection: initFollowMouse = false,
     boxOffsetX = 0,
     boxOffsetY = 10,
