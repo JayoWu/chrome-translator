@@ -4,7 +4,7 @@
 
 面向 Windows 和 macOS 的双语网页翻译扩展，支持 ChatGPT 会员翻译、技术术语保护、划词朗读和 YouTube 字幕翻译。
 
-开发与维护：[FeiNiao（@1523369326）](https://github.com/1523369326) · [项目仓库](https://github.com/1523369326/chrome-translator) · [问题反馈](https://github.com/1523369326/chrome-translator/issues)
+开发与维护：[FeiNiao（@1523369326）](https://github.com/JayoWu) · [项目仓库](https://github.com/JayoWu/chrome-translator) · [问题反馈](https://github.com/JayoWu/chrome-translator/issues)
 
 本项目基于 [fishjar/kiss-translator](https://github.com/fishjar/kiss-translator) 开发。
 
@@ -35,7 +35,7 @@ Firefox、Thunderbird、Safari 和网页／油猴脚本保留各自的构建入�
 构建环境与本仓库 CI 一致：**Node.js 24**、**pnpm 9.14.4**。
 
 ```sh
-git clone https://github.com/1523369326/chrome-translator.git
+git clone https://github.com/JayoWu/chrome-translator.git
 cd chrome-translator
 pnpm install --frozen-lockfile
 pnpm build:chrome
@@ -87,7 +87,7 @@ macOS 安装器会固定当前 Node 的绝对路径，兼容 Homebrew 和 nvm；
 - [ChatGPT 会员翻译与 Windows／macOS 本机助手](docs/CHATGPT-PLAN.md)
 - [自定义 API 示例](custom-api_v2.md)
 - [版本记录](CHANGELOG.md)
-- [提交问题或建议](https://github.com/1523369326/chrome-translator/issues)
+- [提交问题或建议](https://github.com/JayoWu/chrome-translator/issues)
 
 ## 许可
 
