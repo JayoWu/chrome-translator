@@ -30,6 +30,116 @@ describe("BatchQueue batch concurrency", () => {
     jest.useRealTimers();
   });
 
+  test("keeps character-limited batches and their partial tail running concurrently", async () => {
+    jest.useFakeTimers();
+    const gate = deferred();
+    const fn = jest.fn(async (texts) => {
+      await gate.promise;
+      return texts;
+    });
+    const queue = createBatchQueue(fn, {
+      batchSize: 20,
+      batchLength: 5,
+      batchConcurrency: 3,
+      batchInterval: 80,
+    });
+    const calls = ["aaa", "bbb", "cc", "d"].map((text) => queue.addTask(text));
+    expect(fn.mock.calls.map(([texts]) => texts)).toEqual([
+      ["aaa"],
+      ["bbb", "cc"],
+    ]);
+    jest.advanceTimersByTime(80);
+    expect(fn.mock.calls[2][0]).toEqual(["d"]);
+    gate.resolve();
+    await expect(Promise.all(calls)).resolves.toEqual([
+      "aaa",
+      "bbb",
+      "cc",
+      "d",
+    ]);
+  });
+
+  test("sends a short first viewport batch within one frame and promotes a repeated manual lookup", async () => {
+    jest.useFakeTimers();
+    const fn = jest.fn(async (texts) => texts);
+    const queue = createBatchQueue(fn, {
+      batchSize: 20,
+      batchInterval: 400,
+      batchConcurrency: 2,
+    });
+    const visible = queue.addTask("visible", { priority: "viewport" });
+    jest.advanceTimersByTime(16);
+    expect(fn.mock.calls[0][0]).toEqual(["visible"]);
+    const later = queue.addTask("later", { dedupeKey: "later" });
+    const manual = queue.addTask("later", {
+      dedupeKey: "later",
+      priority: "selection",
+    });
+    expect(fn.mock.calls[1][1].priority).toBe("selection");
+    await expect(Promise.all([visible, later, manual])).resolves.toEqual([
+      "visible",
+      "later",
+      "later",
+    ]);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  test("starts the first visible group early and serves a selection ahead of queued paragraphs", async () => {
+    jest.useFakeTimers();
+    const gate = deferred();
+    const fn = jest.fn(async (texts) => {
+      await gate.promise;
+      return texts;
+    });
+    const queue = createBatchQueue(fn, { batchSize: 20, batchInterval: 80 });
+    const calls = ["a", "b", "c"].map((text) =>
+      queue.addTask(text, { priority: "viewport" })
+    );
+    expect(fn.mock.calls[0][0]).toEqual(["a", "b", "c"]);
+    calls.push(
+      queue.addTask("later"),
+      queue.addTask("word", { priority: "selection" })
+    );
+    gate.resolve();
+    await flushPromises();
+    jest.advanceTimersByTime(0);
+    expect(fn.mock.calls[1][0]).toEqual(["word"]);
+    await flushPromises();
+    jest.advanceTimersByTime(80);
+    await expect(Promise.all(calls)).resolves.toEqual([
+      "a",
+      "b",
+      "c",
+      "later",
+      "word",
+    ]);
+  });
+
+  test("shares in-flight streams, cancels one subscriber and frees the key on completion", async () => {
+    const gate = deferred();
+    const fn = jest.fn(async function* () {
+      await gate.promise;
+      yield { id: 0, partialText: "par", isComplete: false };
+      yield { id: 0, result: "part" };
+    });
+    const queue = createBatchQueue(fn, { batchSize: 1, batchConcurrency: 2 });
+    const a = new AbortController();
+    const first = queue.addTask("x", { dedupeKey: "x", signal: a.signal });
+    const onStreamChunk = jest.fn();
+    const second = queue.addTask("x", { dedupeKey: "x", onStreamChunk });
+    a.abort();
+    await expect(first).rejects.toHaveProperty("name", "AbortError");
+    expect(fn.mock.calls[0][1].signal.aborted).toBe(false);
+    gate.resolve();
+    await expect(second).resolves.toEqual("part");
+    expect(onStreamChunk).toHaveBeenCalledTimes(2);
+    expect(fn).toHaveBeenCalledTimes(1);
+    await expect(queue.addTask("x", { dedupeKey: "x" })).resolves.toEqual(
+      "part"
+    );
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
   test("keeps batches serial by default", async () => {
     const batches = [deferred(), deferred()];
     const taskFn = jest

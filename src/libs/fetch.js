@@ -46,7 +46,8 @@ export const fetchData = async (
     const response = await chatgptCommand(
       "translate",
       JSON.parse(init.body),
-      opts.signal
+      opts.signal,
+      opts.priority
     );
     if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     return response;
@@ -61,7 +62,11 @@ export const fetchData = async (
 
   if (usePool) {
     const fetchPool = getFetchPool(fetchInterval, fetchLimit);
-    return fetchPool.push(fnPolyfill, { fn: fetchHandle, input, init, opts });
+    return fetchPool.push(
+      fnPolyfill,
+      { fn: fetchHandle, input, init, opts },
+      opts.priority
+    );
   }
 
   return fnPolyfill({ fn: fetchHandle, input, init, opts });
@@ -115,17 +120,21 @@ export async function* fetchStream(
     };
 
     const streamPromise = fetchPool
-      .push(async () => {
-        try {
-          for await (const chunk of requestStream(input, init, streamOpts)) {
-            asyncQueue.push(chunk);
+      .push(
+        async () => {
+          try {
+            for await (const chunk of requestStream(input, init, streamOpts)) {
+              asyncQueue.push(chunk);
+            }
+            asyncQueue.finish();
+          } catch (e) {
+            asyncQueue.error(e);
           }
-          asyncQueue.finish();
-        } catch (e) {
-          asyncQueue.error(e);
-        }
-        return null;
-      })
+          return null;
+        },
+        undefined,
+        opts.priority
+      )
       .catch((error) => {
         // Clearing the pool can reject this task before its producer starts.
         asyncQueue.error(error);

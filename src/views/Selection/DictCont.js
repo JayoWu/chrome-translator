@@ -19,7 +19,7 @@ import { useI18n } from "../../hooks/I18n";
  * @param {Function} props.setRealWord - Callback to record the resolved headword.
  * @param {Object} props.dict - Selected dictionary handler settings.
  */
-function DictBody({ text, setCopyText, setRealWord, dict }) {
+function DictBody({ text, setCopyText, setRealWord, dict, compact }) {
   // Start an immediate asynchronous dictionary lookup with useAsyncNow.
   const { loading, error, data } = useAsyncNow(dict.apiFn, text);
 
@@ -39,7 +39,10 @@ function DictBody({ text, setCopyText, setRealWord, dict }) {
 
   // Build the audio and definition nodes.
   const uiAudio = useMemo(() => dict.uiAudio(data), [data, dict]);
-  const uiTrans = useMemo(() => dict.uiTrans(data), [data, dict]);
+  const uiTrans = useMemo(
+    () => dict.uiTrans(data, compact),
+    [data, dict, compact]
+  );
 
   if (loading) {
     return <CircularProgress size={16} />;
@@ -54,7 +57,7 @@ function DictBody({ text, setCopyText, setRealWord, dict }) {
   }
 
   return (
-    <Typography component="div">
+    <Typography component="div" className="kt-word-definition">
       {uiAudio}
       {uiTrans}
     </Typography>
@@ -68,7 +71,7 @@ function DictBody({ text, setCopyText, setRealWord, dict }) {
  * @param {string} props.text - Word or text to look up.
  * @param {string} props.enDict - Dictionary service identifier, such as "bing" or "youdao".
  */
-export default function DictCont({ text, enDict }) {
+export default function DictCont({ text, enDict, compact }) {
   const i18n = useI18n();
   const [copyText, setCopyText] = useState(text);
   const [realWord, setRealWord] = useState(text);
@@ -107,6 +110,7 @@ export default function DictCont({ text, enDict }) {
       {dict && (
         <DictBody
           text={text}
+          compact={compact}
           setCopyText={setCopyText}
           setRealWord={setRealWord}
           dict={dict}

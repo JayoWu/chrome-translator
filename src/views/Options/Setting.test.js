@@ -451,24 +451,22 @@ describe("Settings floating button appearance", () => {
       expect(container.querySelector('input[name="halfHide"]').value).toBe(
         "true"
       );
-      expect(container.querySelector('input[name="opacity"]').value).toBe(
-        "100"
-      );
+      expect(container.querySelector('input[name="opacity"]').value).toBe("72");
       expect(container.querySelector("#fab-opacity-value").textContent).toBe(
-        "100%"
+        "72%"
       );
-      expect(container.querySelector('input[name="size"]').value).toBe("56");
+      expect(container.querySelector('input[name="size"]').value).toBe("44");
       expect(container.querySelector("#fab-size-value").textContent).toBe(
-        "56 px"
+        "44 px"
       );
       expect(
         container
           .querySelector(".kt-content-fab")
           .style.getPropertyValue("--kt-fab-size")
-      ).toBe("56px");
+      ).toBe("44px");
       expect(
         container.querySelector(".kt-fab-preview-opacity").style.opacity
-      ).toBe("1");
+      ).toBe("0.72");
       expect(updateFab).not.toHaveBeenCalled();
     } finally {
       act(() => root.unmount());

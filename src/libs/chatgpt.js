@@ -3,7 +3,7 @@ import { browser } from "./browser";
 export const CHATGPT_URL = "kiss-chatgpt://translate";
 export const CHATGPT_ACTION = "chatgpt-plan";
 
-export async function chatgptCommand(command, body, signal) {
+export async function chatgptCommand(command, body, signal, priority) {
   if (!browser?.runtime)
     throw new Error("ChatGPT plan requires the Chrome extension.");
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -13,7 +13,7 @@ export async function chatgptCommand(command, body, signal) {
   ).join("");
   const request = browser.runtime.sendMessage({
     action: CHATGPT_ACTION,
-    args: { command, body, requestId },
+    args: { command, body, requestId, ...(priority && { priority }) },
   });
   let abort;
   const canceled = new Promise((_, reject) => {

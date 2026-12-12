@@ -88,7 +88,7 @@ describe.each([OPT_TRANS_GOOGLE_2, OPT_TRANS_MICROSOFT])(
       jest.useRealTimers();
     });
 
-    const submit = (text, controller = new AbortController()) =>
+    const submit = (text, controller = new AbortController(), onQueueChange) =>
       apiTranslate({
         text,
         fromLang: "en",
@@ -97,6 +97,7 @@ describe.each([OPT_TRANS_GOOGLE_2, OPT_TRANS_MICROSOFT])(
         textFormat: "text",
         usePool: false,
         signal: controller.signal,
+        onQueueChange,
       });
 
     const expectRequestTexts = (texts) => {
@@ -127,6 +128,26 @@ describe.each([OPT_TRANS_GOOGLE_2, OPT_TRANS_MICROSOFT])(
       expect(cache.size).toBe(2);
       await expect(submit(latestText)).resolves.toEqual(results[1]);
       expect(fetchData).toHaveBeenCalledTimes(1);
+    });
+
+    test("sends a repeated paragraph once and reuses the result for both locations", async () => {
+      const first = jest.fn();
+      const duplicate = jest.fn();
+      const pending = Promise.all([
+        submit(firstText, undefined, first),
+        submit(firstText, undefined, duplicate),
+      ]);
+      await flushMicrotasks();
+      expect(first.mock.calls).toEqual([[true]]);
+      expect(duplicate.mock.calls).toEqual([[true]]);
+      jest.advanceTimersByTime(400);
+      expect(first.mock.calls).toEqual([[true], [false]]);
+      expect(duplicate.mock.calls).toEqual([[true], [false]]);
+      const [a, b] = await pending;
+      expectRequestTexts([firstText]);
+      expect(a).toEqual(b);
+      expect(a.trText).toBe(`Translated: ${firstText}`);
+      expect(cache.size).toBe(1);
     });
 
     test("replaces a canceled queued request and sends only the latest text", async () => {

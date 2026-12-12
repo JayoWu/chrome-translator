@@ -5,9 +5,9 @@ import { FLOATING_BUTTON_STYLES } from "../../components/FloatingButton.styles";
  * These rules depend on the CSS variables injected by M3Theme.
  */
 export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
-.kt-content-fab-menu { min-width: 210px; max-height: min(360px, calc(100vh - 24px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid var(--kt-linev); border-radius: 4px; background: var(--kt-sf0); }
+.kt-content-fab-menu { min-width: 190px; max-height: min(360px, calc(100vh - 24px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--kt-linev); border-radius: 14px; background: var(--kt-sf0); box-shadow: var(--kt-shadow-2); }
 .kt-content-fab-menu .MuiMenu-list { display: flex; flex-direction: column; gap: 4px; padding: 0; }
-.kt-content-fab-menu__item { min-height: 44px; gap: 10px; padding: 0 14px; border-radius: 8px; color: var(--kt-on); font-size: 12.5px; font-weight: 650; white-space: nowrap; transition: background .15s ease, transform .15s ease; }
+.kt-content-fab-menu__item { min-height: 40px; gap: 10px; padding: 0 12px; border-radius: 8px; color: var(--kt-on); font-size: 13px; font-weight: 550; white-space: nowrap; transition: background .15s ease, transform .15s ease; }
 @media (hover: hover) {
   .kt-content-fab-menu__item:hover { background: var(--kt-sf1); }
 }

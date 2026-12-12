@@ -10,8 +10,27 @@
  * !important to take precedence over the nodes' MUI sx styles.
  */
 export const SELECTION_STYLES = String.raw`
-.KT-draggable { overflow: visible !important; border-radius: 16px !important; animation: kt-m3-rise .45s var(--kt-spring); }
+.KT-draggable { overflow: visible !important; border-radius: 16px !important; animation: kt-m3-rise .16s var(--kt-spring); }
 .KT-draggable-header { overflow: visible; }
+
+.kt-word-toggle { display: flex; align-items: center; gap: 5px; min-width: 0; margin-inline-end: auto; padding: 5px 7px; border: 0; border-radius: 8px; background: transparent; color: var(--kt-pri); cursor: pointer; font: 600 12px/1.4 system-ui; }
+.kt-word-toggle svg { width: 17px; height: 17px; }
+.kt-word-toggle:hover { background: var(--kt-pric); }
+.KT-draggable[data-word-card] .kt-tranbox-header { min-height: 44px; padding: 4px 7px; gap: 2px; background: var(--kt-sf1); }
+.KT-draggable[data-word-card] .kt-tranbox-content { padding: 10px 15px 14px !important; }
+.KT-draggable[data-word-card] .kt-tranbox-content > .MuiStack-root { gap: 9px; }
+.KT-draggable[data-word-card] .kt-tranbox-content > .MuiStack-root > * { margin: 0; }
+.kt-word-translation { display: flex; align-items: baseline; gap: 9px; border-top: 1px solid var(--kt-linev); padding-top: 9px; color: var(--kt-on); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.kt-word-translation [role="alert"] { color: var(--kt-err); }
+.kt-word-provider { flex-shrink: 0; max-width: 40%; color: var(--kt-pri); font-size: 12px; line-height: 1.5; font-weight: 600; }
+.kt-word-dictionary { order: -1; overflow-wrap: anywhere; }
+.kt-word-dictionary .MuiTypography-subtitle1 { font-size: 21px; line-height: 1.45; letter-spacing: -.02em; }
+.kt-word-dictionary .MuiDivider-root { display: none; }
+.kt-word-dictionary .kt-word-definition > div:first-child { color: var(--kt-onv); display: flex; flex-wrap: wrap; }
+.kt-word-dictionary .kt-word-definition span { font-size: 13px; }
+.kt-word-dictionary .kt-word-definition ul { display: grid; gap: 4px; list-style: none; padding: 0; margin: 6px 0 0; }
+.kt-word-dictionary .kt-word-definition li { font-size: 14px; line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) { .KT-draggable { animation: none; } }
 
 .KT-tranbtn { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; appearance: none; background: var(--kt-pric); box-shadow: var(--kt-shadow-2); color: var(--kt-onpric); cursor: pointer; font: inherit; transition: background .2s, transform .15s; }
 @media (hover: hover) {

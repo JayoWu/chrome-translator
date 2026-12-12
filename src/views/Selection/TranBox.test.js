@@ -66,6 +66,26 @@ describe.each(["document", "shadow"])("TranBox header in %s", (scope) => {
     mockToggleDarkMode.mockReset();
   });
 
+  test("anchors word cards, switches to the full layout and preserves saved sentence geometry", () => {
+    const view = render({
+      selectionRect: { left: 80, right: 120, top: 40, bottom: 60 },
+      tranboxSetting: { enDict: "Bing" },
+    });
+    const card = container.querySelector("[data-word-card]");
+    expect(card.style.left).toBe("100px");
+    expect(card.style.top).toBe("70px");
+    expect(card.style.gridTemplateColumns).toContain("352px");
+    act(() => container.querySelector(".kt-word-toggle").click());
+    expect(container.querySelector("[data-word-card]")).toBeNull();
+    expect(
+      container.querySelector(".KT-draggable").style.gridTemplateColumns
+    ).toContain("300px");
+    expect(view.setBoxSize).not.toHaveBeenCalled();
+    expect(view.setBoxPosition).not.toHaveBeenCalled();
+    render({ ...view, text: "A full sentence." });
+    expect(container.querySelector(".kt-word-toggle")).toBeNull();
+  });
+
   function render(overrides = {}) {
     const props = {
       showBox: true,

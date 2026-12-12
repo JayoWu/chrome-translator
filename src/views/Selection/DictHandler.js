@@ -33,7 +33,7 @@ export const dictHandlers = {
       </Typography>
     ),
     // 渲染词典主体翻译与例句部分
-    uiTrans: (data) => (
+    uiTrans: (data, compact = false) => (
       <Typography component="div">
         {/* 词性及基本释义列表 */}
         <Typography component="ul">
@@ -46,14 +46,14 @@ export const dictHandlers = {
         </Typography>
 
         {/* 单词的时态/变形展示 */}
-        {data?.presents?.length > 0 && (
+        {!compact && data?.presents?.length > 0 && (
           <Typography component="div" style={{ marginTop: "10px" }}>
             {data.presents.join(", ")}
           </Typography>
         )}
 
         {/* 英汉双解详细释义 */}
-        {data?.ecs?.length > 0 && (
+        {!compact && data?.ecs?.length > 0 && (
           <Typography component="div" style={{ marginTop: "10px" }}>
             <Typography
               component="div"
@@ -77,7 +77,7 @@ export const dictHandlers = {
         )}
 
         {/* 显示相关双语例句 */}
-        {data?.sentences?.length > 0 && (
+        {!compact && data?.sentences?.length > 0 && (
           <Typography component="div" style={{ marginTop: "10px" }}>
             <Typography
               component="div"
@@ -152,7 +152,7 @@ export const dictHandlers = {
       </Typography>
     ),
     // 渲染有道的中文翻译与例句
-    uiTrans: (data) => (
+    uiTrans: (data, compact = false) => (
       <Typography component="div">
         <Typography component="ul">
           {data?.ec?.word?.trs?.map(({ pos, tran }, idx) => (
@@ -164,7 +164,7 @@ export const dictHandlers = {
         </Typography>
 
         {/* 例句显示 */}
-        {data?.blng_sents_part?.["sentence-pair"]?.length > 0 && (
+        {!compact && data?.blng_sents_part?.["sentence-pair"]?.length > 0 && (
           <Typography component="div" style={{ marginTop: "10px" }}>
             <Typography
               component="div"

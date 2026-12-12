@@ -13,11 +13,11 @@ describe("content FAB Material 3 shape", () => {
       /\.kt-content-fab\.MuiFab-root\.Mui-focusVisible,[\s\S]*?\.kt-content-fab\.MuiFab-root:active\s*\{([^}]*)\}/
     )?.[1];
 
-    expect(baseRule).toContain("width: var(--kt-fab-size, 56px)");
-    expect(baseRule).toContain("height: var(--kt-fab-size, 56px)");
-    expect(baseRule).toContain("min-width: var(--kt-fab-size, 56px)");
-    expect(baseRule).toContain("min-height: var(--kt-fab-size, 56px)");
-    expect(baseRule).toContain("border-radius: var(--kt-fab-radius, 16px)");
+    expect(baseRule).toContain("width: var(--kt-fab-size, 44px)");
+    expect(baseRule).toContain("height: var(--kt-fab-size, 44px)");
+    expect(baseRule).toContain("min-width: var(--kt-fab-size, 44px)");
+    expect(baseRule).toContain("min-height: var(--kt-fab-size, 44px)");
+    expect(baseRule).toContain("border-radius: var(--kt-fab-radius, 14px)");
     expect(baseRule).toContain("background-color: var(--kt-pric)");
     expect(baseRule).not.toMatch(/transition:[^;]*border-radius/);
     expect(hoverRule).toContain("var(--kt-onpric) 8%");
@@ -39,7 +39,7 @@ describe("content FAB Material 3 shape", () => {
       /\.kt-content-fab\.MuiFab-root\.Mui-focusVisible,[\s\S]*?\.kt-content-fab\.MuiFab-root:active\s*\{[^}]*var\(--kt-onpric\) 10%/
     );
     expect(ACTION_STYLES).toMatch(
-      /\.kt-content-fab-menu\s*\{[^}]*border-radius:\s*4px;/
+      /\.kt-content-fab-menu\s*\{[^}]*border-radius:\s*14px;/
     );
     expect(ACTION_STYLES).toMatch(
       /\.kt-content-fab-menu\s*\{[^}]*overflow-x:\s*hidden;/

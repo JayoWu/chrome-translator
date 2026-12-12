@@ -3,6 +3,7 @@ import {
   DEFAULT_BATCH_SIZE,
   DEFAULT_BATCH_LENGTH,
 } from "../config";
+import { insertByPriority, priorityRank } from "./translationPriority";
 
 const abortError = () =>
   new DOMException("The operation was aborted.", "AbortError");
@@ -19,6 +20,8 @@ const BatchQueue = (
   } = {}
 ) => {
   const queue = [];
+  const shared = new Map();
+  let firstViewportBatch = true;
   const activeBatches = new Set();
   const configuredConcurrency = Number(batchConcurrency);
   const concurrency =
@@ -35,19 +38,26 @@ const BatchQueue = (
     }
   };
 
-  const settle = (task, method, value) => {
-    if (task.settled) return;
-    task.settled = true;
-    if (task.onAbort) {
-      task.args.signal.removeEventListener("abort", task.onAbort);
-      task.onAbort = null;
+  const settleCaller = (task, caller, method, value) => {
+    task.callers.delete(caller);
+    if (caller.onAbort) {
+      caller.signal.removeEventListener("abort", caller.onAbort);
     }
-    task[method](value);
+    if (!task.callers.size) {
+      task.settled = true;
+      if (task.args?.dedupeKey) shared.delete(task.args.dedupeKey);
+    }
+    caller[method](value);
   };
 
-  const cancelTask = (task) => {
-    if (task.settled) return;
-    settle(task, "reject", abortError());
+  const settle = (task, method, value) => {
+    for (const caller of task.callers)
+      settleCaller(task, caller, method, value);
+  };
+
+  const cancelTask = (task, caller) => {
+    settleCaller(task, caller, "reject", abortError());
+    if (!task.settled) return;
 
     if (task.batch) {
       // Never change dispatched indexes: other results still use those IDs.
@@ -61,47 +71,62 @@ const BatchQueue = (
     }
   };
 
-  const scheduleProcessing = (delay = batchInterval) => {
-    if (
-      destroyed ||
-      timer !== null ||
-      activeBatches.size >= concurrency ||
-      queue.length === 0
-    ) {
-      return;
+  // Fill slots on either limit. A long paragraph can fill a batch well
+  // before the item count is reached.
+  const nextBatch = () => {
+    const priority = queue[0]?.priority;
+    const quickStart = firstViewportBatch && priority === "viewport";
+    const maxCount =
+      priority === "selection"
+        ? 1
+        : quickStart
+          ? Math.min(3, batchSize)
+          : batchSize;
+    const maxLength = quickStart ? Math.min(1600, batchLength) : batchLength;
+    let length = 0;
+    let count = 0;
+    for (const task of queue) {
+      if (priority && task.priority !== priority) break;
+      const size = task.payload?.length || 0;
+      if (count && length + size > maxLength) break;
+      count++;
+      length += size;
+      if (count >= maxCount || length >= maxLength) break;
     }
-    timer = setTimeout(processQueue, delay);
+    const full =
+      count < queue.length || count >= maxCount || length >= maxLength;
+    const delay =
+      priority === "viewport"
+        ? Math.min(quickStart ? 16 : 60, batchInterval)
+        : batchInterval;
+    return { count, full, delay };
+  };
+
+  const scheduleProcessing = (immediate = false) => {
+    if (destroyed || activeBatches.size >= concurrency || !queue.length) return;
+    const { full, delay } = nextBatch();
+    if (full && immediate) {
+      void processQueue();
+    } else if (timer === null) {
+      timer = setTimeout(processQueue, full ? 0 : delay);
+    }
   };
 
   const processQueue = async () => {
     clearTimer();
-    if (destroyed || queue.length === 0 || activeBatches.size >= concurrency) {
+    if (destroyed || queue.length === 0 || activeBatches.size >= concurrency)
       return;
-    }
-
-    let length = 0;
-    let count = 0;
-    for (const task of queue) {
-      const textLength = task.payload?.length || 0;
-      if (
-        count >= batchSize ||
-        (length + textLength > batchLength && count > 0)
-      ) {
-        break;
-      }
-      length += textLength;
-      count++;
-    }
-    if (count === 0) return;
-
+    const { count } = nextBatch();
+    if (queue[0].priority === "viewport") firstViewportBatch = false;
     const tasks = queue.splice(0, count);
     const batch = { tasks, controller: new AbortController() };
     activeBatches.add(batch);
     tasks.forEach((task) => {
       task.batch = batch;
+      for (const caller of task.callers) caller.onQueueChange?.(false);
     });
     // A coalesced completion wakeup can leave several concurrency slots free.
-    if (queue.length >= batchSize) scheduleProcessing(0);
+    scheduleProcessing();
 
     try {
       const firstArgs = tasks[0].args;
@@ -120,11 +145,12 @@ const BatchQueue = (
           const task = tasks[item.id];
           if (!task || task.settled) continue;
           const isComplete = item.isComplete !== false;
-          task.args?.onStreamChunk?.({
-            id: item.id,
-            text: isComplete ? item.result : item.partialText,
-            isComplete,
-          });
+          for (const caller of task.callers)
+            caller.onStreamChunk?.({
+              id: item.id,
+              text: isComplete ? item.result : item.partialText,
+              isComplete,
+            });
           // A callback can synchronously cancel its own request.
           if (isComplete) settle(task, "resolve", item.result);
         }
@@ -161,7 +187,7 @@ const BatchQueue = (
       // Cancellation settles callers immediately, but only completion of the
       // task function/iterator releases this batch's concurrency slot.
       activeBatches.delete(batch);
-      scheduleProcessing(queue.length >= batchSize ? 0 : batchInterval);
+      scheduleProcessing();
     }
   };
 
@@ -170,28 +196,41 @@ const BatchQueue = (
     if (args?.signal?.aborted) return Promise.reject(abortError());
 
     return new Promise((resolve, reject) => {
-      const task = {
-        payload,
-        args,
-        resolve,
-        reject,
-        settled: false,
-        batch: null,
-        onAbort: null,
-      };
-      queue.push(task);
-      if (args?.signal) {
-        task.onAbort = () => cancelTask(task);
-        args.signal.addEventListener("abort", task.onAbort, { once: true });
-        if (args.signal.aborted) cancelTask(task);
+      const { signal, onStreamChunk, onQueueChange, priority, dedupeKey } =
+        args || {};
+      let task = dedupeKey && shared.get(dedupeKey);
+      if (!task) {
+        task = {
+          payload,
+          args,
+          priority,
+          callers: new Set(),
+          settled: false,
+          batch: null,
+        };
+        if (dedupeKey) shared.set(dedupeKey, task);
+        if (priority === "viewport" && queue[0]?.priority !== priority)
+          clearTimer();
+        insertByPriority(queue, task);
+      } else if (
+        !task.batch &&
+        priorityRank(priority) > priorityRank(task.priority)
+      ) {
+        // A selection can match a paragraph still waiting for prefetch.
+        queue.splice(queue.indexOf(task), 1);
+        task.priority = priority;
+        task.args = { ...task.args, priority };
+        clearTimer();
+        insertByPriority(queue, task);
       }
-      if (task.settled) return;
-
-      if (queue.length >= batchSize) {
-        void processQueue();
-      } else {
-        scheduleProcessing();
+      const caller = { resolve, reject, signal, onStreamChunk, onQueueChange };
+      task.callers.add(caller);
+      if (!task.batch) onQueueChange?.(true);
+      if (signal) {
+        caller.onAbort = () => cancelTask(task, caller);
+        signal.addEventListener("abort", caller.onAbort, { once: true });
       }
+      scheduleProcessing(true);
     });
   };
 

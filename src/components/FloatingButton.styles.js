@@ -1,15 +1,15 @@
 // Shared appearance for the content FAB and its live settings preview.
 export const FLOATING_BUTTON_STYLES = String.raw`
 .kt-content-fab.MuiFab-root {
-  width: var(--kt-fab-size, 56px);
-  height: var(--kt-fab-size, 56px);
-  min-width: var(--kt-fab-size, 56px);
-  min-height: var(--kt-fab-size, 56px);
+  width: var(--kt-fab-size, 44px);
+  height: var(--kt-fab-size, 44px);
+  min-width: var(--kt-fab-size, 44px);
+  min-height: var(--kt-fab-size, 44px);
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: var(--kt-fab-radius, 16px);
+  border-radius: var(--kt-fab-radius, 14px);
   background-color: var(--kt-pric);
   box-shadow: var(--kt-shadow-2);
   color: var(--kt-onpric);

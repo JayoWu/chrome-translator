@@ -227,7 +227,8 @@ describe("useSelectionController", () => {
     const pageParagraph = createParagraph("The library is open.");
 
     currentSelection = makeSelection("library", pageParagraph);
-    await dispatchWindowMouseup();
+    await dispatchWindowMouseup(16);
+    expect(detectLangFast).not.toHaveBeenCalled();
 
     expect(controller.state.selectedText).toBe("library");
     expect(controller.state.text).toBe("");

@@ -54,6 +54,7 @@ export default function Selection({
     text,
     setText,
     textContext,
+    selectionRect,
     position,
     handleOpenTranbox,
     handleToggleTranbox,
@@ -106,6 +107,7 @@ export default function Selection({
             langDetector={langDetector}
             translateVariants={translateVariants}
             parseLatex={parseLatex}
+            selectionRect={selectionRect}
             selectionContext={textContext}
           />
         }

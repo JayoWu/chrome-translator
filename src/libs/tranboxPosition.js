@@ -1,3 +1,5 @@
+import { limitNumber } from "./utils";
+
 // Combined width of the left and right resize grips (8px on each side).
 // DraggableResizable uses lineWidth = 4, with lineWidth * 2 on each grid side.
 const TRANBOX_SIDE_GRIP_WIDTH = 16;
@@ -75,4 +77,23 @@ export function getMaxTranBoxY(contentHeight) {
     0,
     getTranBoxViewportHeight() - getTranBoxOuterHeight(contentHeight)
   );
+}
+
+/**
+ * 计算翻译框跟随选区时的最佳显示位置。
+ * 默认显示在选区下方，若下方空间不足则智能翻转到上方。若选区过大导致上下均无空间，则停靠在视口顶部。
+ */
+export function getFollowBoxPosition(rect, boxOffsetX, boxOffsetY, boxSize) {
+  const x = (rect.left + rect.right) / 2 + boxOffsetX;
+  const bottomY = rect.bottom + boxOffsetY;
+  const maxY = getMaxTranBoxY(boxSize.h);
+  const y =
+    bottomY + getTranBoxOuterHeight(boxSize.h) > window.innerHeight
+      ? rect.top - getTranBoxOuterHeight(boxSize.h) - boxOffsetY
+      : bottomY;
+
+  return {
+    x: limitNumber(x, 0, getMaxTranBoxX(boxSize.w)),
+    y: limitNumber(y, 0, maxY),
+  };
 }

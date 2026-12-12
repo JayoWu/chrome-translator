@@ -856,6 +856,7 @@ async function handleStreamFetch(port, args, sender) {
   try {
     if (input === CHATGPT_URL) {
       await streamChatGPTTranslation(JSON.parse(init.body), sender, {
+        priority: opts.priority,
         signal: controller.signal,
         onDelta: (data) => {
           if (!disconnected) {

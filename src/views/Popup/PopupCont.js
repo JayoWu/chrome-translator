@@ -35,6 +35,8 @@ import {
 import { isExt } from "../../libs/client";
 import { useI18n } from "../../hooks/I18n";
 import {
+  GLOBAL_KEY,
+  MSG_TRANS_PROGRESS,
   MSG_TRANS_TOGGLE,
   MSG_RULE_EDITOR,
   MSG_TRANS_PUTRULE,
@@ -42,6 +44,9 @@ import {
   MSG_SAVE_RULE,
   MSG_TOUCH_TRANSLATE_MODE_SET,
   MSG_TOUCH_TRANSLATE_STATE,
+  OPT_STYLE_NONE,
+  OPT_STYLE_MARKER,
+  OPT_STYLE_BLOCKQUOTE,
   OPT_LANGS_FROM_REVERSED as OPT_LANGS_FROM,
   OPT_LANGS_TO_REVERSED as OPT_LANGS_TO,
 } from "../../config";
@@ -122,22 +127,17 @@ const normalizedValue = (name, value) =>
     ? enabledValue(value)
     : value;
 
-export function resolvePopupTextStyles(
-  allTextStyles,
-  activeStyleSlug,
-  expanded
-) {
-  if (expanded) return allTextStyles;
-  const active = allTextStyles.find(
-    (style) => style.styleSlug === activeStyleSlug
-  );
+// Keep the first row useful for reading while preserving the order of all
+// other built-in and custom styles.
+const readingStyles = [OPT_STYLE_NONE, OPT_STYLE_MARKER, OPT_STYLE_BLOCKQUOTE];
+
+export function resolvePopupTextStyles(styles) {
   return [
-    ...new Map(
-      [active, ...allTextStyles]
-        .filter(Boolean)
-        .map((style) => [style.styleSlug, style])
-    ).values(),
-  ].slice(0, 5);
+    ...readingStyles
+      .map((slug) => styles.find((style) => style.styleSlug === slug))
+      .filter(Boolean),
+    ...styles.filter((style) => !readingStyles.includes(style.styleSlug)),
+  ];
 }
 
 export default function PopupCont({
@@ -163,7 +163,25 @@ export default function PopupCont({
   const [currentHref, setCurrentHref] = useState("");
   const [favicon, setFavicon] = useState("");
   const [baselineRule, setBaselineRule] = useState(() => ({ ...rule }));
-  const [savedPatterns, setSavedPatterns] = useState([]);
+  const [savedRules, setSavedRules] = useState([]);
+  const [autoSiteOverride, setAutoSiteOverride] = useState(null);
+  const siteRule = savedRules.find(
+    (item) =>
+      item.pattern === selectedDomain ||
+      item.pattern === `hostname:${selectedDomain}`
+  );
+  const globalAutoSite = savedRules.find(
+    (item) => item.pattern === GLOBAL_KEY
+  )?.transOpen;
+  const matchedRule =
+    siteRule ??
+    savedRules.find((item) => item.pattern === baselineRule.pattern);
+  const savedAutoSite = enabledValue(
+    matchedRule?.transOpen && matchedRule.transOpen !== GLOBAL_KEY
+      ? matchedRule.transOpen
+      : (globalAutoSite ?? baselineRule?.transOpen)
+  );
+  const autoSite = autoSiteOverride ?? savedAutoSite;
   const [openMenu, setOpenMenu] = useState(null);
   const [saveStatus, setSaveStatus] = useState("idle");
   const [cacheStatus, setCacheStatus] = useState("idle");
@@ -173,10 +191,9 @@ export default function PopupCont({
   const [translationError, setTranslationError] = useState(false);
   const [blacklistPending, setBlacklistPending] = useState(false);
   const [ruleUpdatePending, setRuleUpdatePending] = useState(0);
-  const [translationBusy, setTranslationBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
   const [translationTogglePending, setTranslationTogglePending] =
     useState(false);
-  const busyTimerRef = useRef(null);
   const timersRef = useRef(new Map());
   const translationTogglePendingRef = useRef(false);
   const savePendingRef = useRef(false);
@@ -200,6 +217,14 @@ export default function PopupCont({
   const canTranslatePage = capabilities?.pageTranslation !== false;
   const canEditRule = isTopFrame && capabilities?.ruleEditor !== false;
   const { allTextStyles } = useAllTextStyles();
+  const popupStyles = useMemo(
+    () => resolvePopupTextStyles(allTextStyles),
+    [allTextStyles]
+  );
+  const styleLabel = (style) =>
+    style?.styleSlug === OPT_STYLE_NONE
+      ? i18n("popup_style_reading")
+      : style?.styleName || style?.styleSlug;
 
   const resetLater = useCallback((key, reset) => {
     window.clearTimeout(timersRef.current.get(key));
@@ -216,7 +241,6 @@ export default function PopupCont({
     const timers = timersRef.current;
     return () => {
       activeRef.current = false;
-      window.clearTimeout(busyTimerRef.current);
       timers.forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
@@ -233,13 +257,9 @@ export default function PopupCont({
     getRulesWithDefault()
       .then((rules) => {
         if (active)
-          setSavedPatterns((previous) => [
-            ...new Set([
-              ...previous,
-              ...rules
-                .filter((item) => item.enabled !== false)
-                .map((item) => item.pattern),
-            ]),
+          setSavedRules((previous) => [
+            ...previous,
+            ...rules.filter((item) => item.enabled !== false),
           ]);
       })
       .catch((error) => kissLog("read saved popup rules", error));
@@ -347,7 +367,10 @@ export default function PopupCont({
   const sendPageMessage = useCallback(
     (action, args, topFrame = false) => {
       if (targetTab?.id !== undefined) {
-        if (isTouchAction(action) && documentInfo?.token) {
+        if (
+          (isTouchAction(action) || action === MSG_TRANS_PROGRESS) &&
+          documentInfo?.token
+        ) {
           return sendTabMsg(
             action,
             args,
@@ -554,12 +577,11 @@ export default function PopupCont({
       setTranslationTogglePending(true);
       setTranslationError(false);
       const previousTransOpen = ruleRef.current?.transOpen;
-      window.clearTimeout(busyTimerRef.current);
       setRule((previous) => ({
         ...previous,
         transOpen: enabled ? "true" : "false",
       }));
-      setTranslationBusy(enabled);
+      setProgress(null);
       try {
         const response = await dispatchPageAction(MSG_TRANS_TOGGLE, {
           enabled,
@@ -575,15 +597,10 @@ export default function PopupCont({
           ...previous,
           transOpen: enabled ? "true" : "false",
         }));
-        busyTimerRef.current = window.setTimeout(
-          () => setTranslationBusy(false),
-          enabled ? 900 : 0
-        );
       } catch (error) {
         if (!activeRef.current) return;
         kissLog("toggle translation", error);
         setRule((previous) => ({ ...previous, transOpen: previousTransOpen }));
-        setTranslationBusy(false);
         setTranslationError(true);
         resetLater("translation", () => setTranslationError(false));
       } finally {
@@ -651,7 +668,11 @@ export default function PopupCont({
       return;
     savePendingRef.current = true;
     setSaveStatus("saving");
-    const savedRule = { ...ruleRef.current, pattern: selectedDomain };
+    const savedRule = {
+      ...ruleRef.current,
+      transOpen: String(autoSite),
+      pattern: selectedDomain,
+    };
     try {
       const response =
         isExt && isContent
@@ -660,9 +681,11 @@ export default function PopupCont({
       if (response?.error) throw new Error(response.error);
       if (!activeRef.current) return;
       setBaselineRule(savedRule);
-      setSavedPatterns((previous) => [
-        ...new Set([...previous, savedRule.pattern]),
+      setSavedRules((previous) => [
+        savedRule,
+        ...previous.filter((item) => item.pattern !== savedRule.pattern),
       ]);
+      setAutoSiteOverride(null);
       setSaveStatus("saved");
     } catch (error) {
       kissLog("save popup rule", error);
@@ -670,7 +693,7 @@ export default function PopupCont({
     } finally {
       savePendingRef.current = false;
     }
-  }, [selectedDomain, isContent]);
+  }, [selectedDomain, isContent, autoSite]);
 
   useEffect(() => {
     let active = true;
@@ -752,6 +775,60 @@ export default function PopupCont({
   const translationEnabled =
     canTranslatePage && hasEnabledServices && enabledValue(transOpen);
   const translationUnavailable = !hasEnabledServices && !isInCurrentBlacklist;
+  useEffect(() => {
+    setProgress(null);
+    if (
+      !isVisible ||
+      !translationEnabled ||
+      translationTogglePending ||
+      isInCurrentBlacklist
+    )
+      return;
+    let active = true;
+    let timer;
+    const readProgress = async () => {
+      try {
+        const response = processActions
+          ? await processActions({ action: MSG_TRANS_PROGRESS })
+          : await sendPageMessage(
+              MSG_TRANS_PROGRESS,
+              undefined,
+              !documentInfo?.token
+            );
+        if (!active || !response?.progress) return;
+        const next = response.progress;
+        setProgress((previous) =>
+          previous?.total === next.total &&
+          previous.done === next.done &&
+          previous.failed === next.failed &&
+          previous.queued === next.queued
+            ? previous
+            : next
+        );
+        timer = window.setTimeout(
+          readProgress,
+          response.progress.pending ? 400 : 1200
+        );
+      } catch (error) {
+        if (active) setProgress(null);
+      }
+    };
+    timer = window.setTimeout(readProgress, 100);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [
+    isVisible,
+    translationEnabled,
+    translationTogglePending,
+    isInCurrentBlacklist,
+    processActions,
+    sendPageMessage,
+    documentInfo?.token,
+  ]);
+  const translationBusy = Boolean(progress?.pending);
+  const activeCount = (progress?.pending || 0) - (progress?.queued || 0);
   const translationInProgress =
     hasEnabledServices && (translationTogglePending || translationBusy);
   useEffect(() => {
@@ -779,11 +856,13 @@ export default function PopupCont({
       normalizedValue(name, rule?.[name]) !==
       normalizedValue(name, baselineRule?.[name])
   );
+  if (autoSite !== savedAutoSite) dirtyFields.push("transOpen");
   const isDirty = (name) => dirtyFields.includes(name);
-  const hasSavedRule = savedPatterns.includes(selectedDomain);
+  const hasSavedRule = Boolean(siteRule);
   const saved = hasSavedRule && !dirtyFields.length;
   const blockedControls = isInCurrentBlacklist || !canTranslatePage;
   const fieldLabels = {
+    transOpen: i18n("popup_auto_site"),
     fromLang: i18n("from_lang"),
     toLang: i18n("to_lang"),
     apiSlug: i18n("translate_service"),
@@ -804,11 +883,9 @@ export default function PopupCont({
         ? i18n("popup_translate_page")
         : translationError
           ? i18n("rule_toggle_failed")
-          : translationBusy
-            ? i18n("popup_translating")
-            : translationEnabled
-              ? i18n("popup_translated")
-              : i18n("popup_translate_page");
+          : translationEnabled
+            ? i18n("popup_show_original")
+            : i18n("popup_translate_page");
   const actionLabel = isInCurrentBlacklist
     ? i18n("popup_restore_site")
     : translationEnabled
@@ -953,38 +1030,67 @@ export default function PopupCont({
                 : handleTransToggle(!translationEnabled))
             }
           >
-            <span className="kt-popup-translate-icon">
-              {isInCurrentBlacklist ? (
-                <RestartAltRoundedIcon />
-              ) : (
-                <TranslateRoundedIcon />
-              )}
-            </span>
-            {translationEnabled && !isInCurrentBlacklist && (
-              <>
-                <span className="kt-popup-undo-icon">
-                  <UndoRoundedIcon />
-                </span>
-                <span className="kt-popup-translate-check">
-                  <CheckRoundedIcon />
-                </span>
-              </>
+            {isInCurrentBlacklist ? (
+              <RestartAltRoundedIcon />
+            ) : translationEnabled ? (
+              <UndoRoundedIcon />
+            ) : (
+              <TranslateRoundedIcon />
             )}
+            <span
+              className={`kt-popup-translate-label${translationError && hasEnabledServices ? " kt-popup-translate-label--error" : ""}`}
+              role="status"
+            >
+              {translationLabel}
+            </span>
+            {pageShortcut && !isInCurrentBlacklist && <kbd>{pageShortcut}</kbd>}
           </button>
-          <span
-            className={`kt-popup-translate-label${translationError && hasEnabledServices ? " kt-popup-translate-label--error" : ""}`}
-            role="status"
-          >
-            <span>{translationLabel}</span>
-            {translationEnabled &&
-              !translationBusy &&
-              !isInCurrentBlacklist &&
-              !translationError && (
-                <span className="kt-popup-translate-hover-label">
-                  {i18n("popup_show_original")}
-                </span>
-              )}
-          </span>
+          {translationEnabled &&
+            !isInCurrentBlacklist &&
+            progress?.total > 0 && (
+              <div
+                className="kt-popup-progress"
+                role="status"
+                title={i18n("popup_progress_hint")}
+              >
+                <div className="kt-popup-progress__text">
+                  <span>
+                    {i18n("popup_progress_done")
+                      .replace("{done}", progress.done)
+                      .replace("{total}", progress.total)}
+                  </span>
+                  {activeCount > 0 && (
+                    <span>
+                      {i18n("popup_progress_pending").replace(
+                        "{count}",
+                        activeCount
+                      )}
+                    </span>
+                  )}
+                  {progress.queued > 0 && (
+                    <span className="kt-popup-progress__queued">
+                      {i18n("popup_progress_queued").replace(
+                        "{count}",
+                        progress.queued
+                      )}
+                    </span>
+                  )}
+                  {progress.failed > 0 && (
+                    <span className="kt-popup-progress__failed">
+                      {i18n("popup_progress_failed").replace(
+                        "{count}",
+                        progress.failed
+                      )}
+                    </span>
+                  )}
+                </div>
+                <progress
+                  aria-label={i18n("popup_progress_hint")}
+                  value={progress.done}
+                  max={progress.total}
+                />
+              </div>
+            )}
         </div>
       </div>
       <div className="kt-popup-settings-grid" aria-disabled={blockedControls}>
@@ -1071,7 +1177,7 @@ export default function PopupCont({
               previewCode={
                 activeStyle ? getCompactStylePreviewCode(activeStyle) : ""
               }
-              label={activeStyle?.styleName || textStyle}
+              label={styleLabel(activeStyle) || textStyle}
             />
           </span>
           <ExpandMoreRoundedIcon aria-hidden="true" />
@@ -1104,65 +1210,30 @@ export default function PopupCont({
           ))}
           {dirtyDot("transOnly")}
         </div>
-        {pageOptions.map((name) => (
-          <button
-            type="button"
-            className="kt-popup-option-row"
-            role="switch"
-            aria-label={fieldLabels[name]}
-            aria-checked={enabledValue(rule?.[name])}
-            key={name}
-            disabled={blockedControls}
-            onClick={() =>
-              void putRuleValue(
-                name,
-                name === "isPlainText"
-                  ? !enabledValue(rule?.[name])
-                  : String(!enabledValue(rule?.[name]))
-              )
-            }
-          >
-            <span>
-              <span>{fieldLabels[name]}</span>
-              {isDirty(name) && (
-                <span
-                  className="kt-popup-dirty-dot kt-popup-dirty-dot--inline"
-                  aria-hidden="true"
-                />
-              )}
-            </span>
-            <span
-              className="kt-popup-switch"
-              data-checked={enabledValue(rule?.[name])}
-              aria-hidden="true"
-            />
-          </button>
-        ))}
-        {canEditRule || isDisabledPage ? (
-          <button
-            type="button"
-            className="kt-popup-editor-button"
-            aria-busy={editorOpening}
-            data-error={editorError}
-            disabled={blockedControls || editorOpening}
-            onClick={() => void handleOpenRuleEditor()}
-          >
-            {i18n(
-              editorOpening
-                ? "popup_editor_opening"
-                : editorError
-                  ? "popup_editor_failed"
-                  : "popup_edit_rule"
-            )}
-            {editorOpening ? (
-              <OpenInNewRoundedIcon aria-hidden="true" />
-            ) : (
-              <HighlightAltRoundedIcon aria-hidden="true" />
-            )}
-          </button>
-        ) : (
-          <span />
-        )}
+        <button
+          type="button"
+          className="kt-popup-auto-site"
+          role="switch"
+          aria-checked={autoSite}
+          disabled={
+            blockedControls || saveStatus === "saving" || !selectedDomain
+          }
+          title={i18n("popup_save_site_hint").replace(
+            "{domain}",
+            selectedDomain
+          )}
+          onClick={() => {
+            setAutoSiteOverride(!autoSite);
+            setSaveStatus("idle");
+          }}
+        >
+          <span>{fieldLabels.transOpen}</span>
+          <span
+            className="kt-popup-switch"
+            data-checked={autoSite}
+            aria-hidden="true"
+          />
+        </button>
         <button
           type="button"
           className={`kt-popup-save-button${saveStatus === "error" ? " kt-popup-save-button--error" : dirtyFields.length ? " kt-popup-save-button--dirty" : saved ? " kt-popup-save-button--saved" : ""}`}
@@ -1210,42 +1281,109 @@ export default function PopupCont({
           inlineFeedback
         />
       )}
-      <div className="kt-popup-bottom-actions">
-        {!isInCurrentBlacklist && (
+      <details className="kt-popup-advanced">
+        <summary>
+          {i18n("popup_more_page")}
+          <ExpandMoreRoundedIcon />
+        </summary>
+        <div className="kt-popup-settings-grid">
+          {pageOptions.map((name) => (
+            <button
+              type="button"
+              className="kt-popup-option-row"
+              role="switch"
+              aria-label={fieldLabels[name]}
+              aria-checked={enabledValue(rule?.[name])}
+              key={name}
+              disabled={blockedControls}
+              onClick={() =>
+                void putRuleValue(
+                  name,
+                  name === "isPlainText"
+                    ? !enabledValue(rule?.[name])
+                    : String(!enabledValue(rule?.[name]))
+                )
+              }
+            >
+              <span>
+                <span>{fieldLabels[name]}</span>
+                {isDirty(name) && (
+                  <span
+                    className="kt-popup-dirty-dot kt-popup-dirty-dot--inline"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+              <span
+                className="kt-popup-switch"
+                data-checked={enabledValue(rule?.[name])}
+                aria-hidden="true"
+              />
+            </button>
+          ))}
+          {canEditRule || isDisabledPage ? (
+            <button
+              type="button"
+              className="kt-popup-editor-button"
+              aria-busy={editorOpening}
+              data-error={editorError}
+              disabled={blockedControls || editorOpening}
+              onClick={() => void handleOpenRuleEditor()}
+            >
+              {i18n(
+                editorOpening
+                  ? "popup_editor_opening"
+                  : editorError
+                    ? "popup_editor_failed"
+                    : "popup_edit_rule"
+              )}
+              {editorOpening ? (
+                <OpenInNewRoundedIcon aria-hidden="true" />
+              ) : (
+                <HighlightAltRoundedIcon aria-hidden="true" />
+              )}
+            </button>
+          ) : (
+            <span />
+          )}
+        </div>
+        <div className="kt-popup-bottom-actions">
+          {!isInCurrentBlacklist && (
+            <button
+              type="button"
+              className="kt-popup-disable-button"
+              disabled={!selectedDomain || blacklistPending}
+              onClick={() => void handleAddToBlacklist()}
+            >
+              <BlockRoundedIcon aria-hidden="true" />
+              {i18n("popup_disable_site")}
+            </button>
+          )}
           <button
             type="button"
-            className="kt-popup-disable-button"
-            disabled={!selectedDomain || blacklistPending}
-            onClick={() => void handleAddToBlacklist()}
+            className="kt-popup-cache-button"
+            data-status={cacheStatus}
+            disabled={cacheStatus === "clearing" || cacheStatus === "done"}
+            onClick={() => void handleClearCache()}
           >
-            <BlockRoundedIcon aria-hidden="true" />
-            {i18n("popup_disable_site")}
+            {cacheStatus === "done" ? (
+              <CheckRoundedIcon aria-hidden="true" />
+            ) : (
+              <DeleteSweepRoundedIcon aria-hidden="true" />
+            )}
+            {i18n(
+              cacheStatus === "done"
+                ? "popup_cache_cleared"
+                : cacheStatus === "error"
+                  ? "popup_cache_failed"
+                  : "clear_cache"
+            )}
           </button>
-        )}
-        <button
-          type="button"
-          className="kt-popup-cache-button"
-          data-status={cacheStatus}
-          disabled={cacheStatus === "clearing" || cacheStatus === "done"}
-          onClick={() => void handleClearCache()}
-        >
-          {cacheStatus === "done" ? (
-            <CheckRoundedIcon aria-hidden="true" />
-          ) : (
-            <DeleteSweepRoundedIcon aria-hidden="true" />
-          )}
-          {i18n(
-            cacheStatus === "done"
-              ? "popup_cache_cleared"
-              : cacheStatus === "error"
-                ? "popup_cache_failed"
-                : "clear_cache"
-          )}
-        </button>
-        <span className="kt-popup-version">
-          v{process.env.REACT_APP_VERSION}
-        </span>
-      </div>
+          <span className="kt-popup-version">
+            v{process.env.REACT_APP_VERSION}
+          </span>
+        </div>
+      </details>
       {actionError && (
         <span className="kt-popup-action-error" role="status">
           {actionError}
@@ -1286,6 +1424,7 @@ export default function PopupCont({
             key={domain}
             onClick={() => {
               setSelectedDomain(domain);
+              setAutoSiteOverride(null);
               setSaveStatus("idle");
               setOpenMenu(null);
             }}
@@ -1386,7 +1525,7 @@ export default function PopupCont({
             buttons[next].focus();
           }}
         >
-          {allTextStyles.map((style) => (
+          {popupStyles.map((style) => (
             <button
               type="button"
               className="kt-popup-style-chip"
@@ -1400,7 +1539,7 @@ export default function PopupCont({
               <PopupStylePreview
                 styleSlug={style.styleSlug}
                 previewCode={getCompactStylePreviewCode(style)}
-                label={style.styleName}
+                label={styleLabel(style)}
               />
             </button>
           ))}

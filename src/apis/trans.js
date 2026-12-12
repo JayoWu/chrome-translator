@@ -2370,6 +2370,7 @@ export async function* handleTranslate(
     docInfo,
     textFormat = "text",
     signal,
+    priority,
     capture,
   }
 ) {
@@ -2425,6 +2426,7 @@ export async function* handleTranslate(
       fetchLimit,
       httpTimeout,
       signal,
+      priority,
     });
     if (!response) {
       throw new Error("translate got empty response");
@@ -2474,6 +2476,7 @@ export async function* handleTranslate(
           fetchLimit,
           httpTimeout,
           signal,
+          priority,
           streamRenderMode: apiSetting.streamRenderMode || "disabled",
         }
       )) {
@@ -2526,6 +2529,7 @@ async function* handleTranslateStreamInternal(
     fetchLimit,
     httpTimeout,
     signal,
+    priority,
     streamRenderMode,
   }
 ) {
@@ -2547,6 +2551,7 @@ async function* handleTranslateStreamInternal(
       fetchLimit,
       httpTimeout,
       signal,
+      priority,
     })) {
       try {
         const json = JSON.parse(rawData);

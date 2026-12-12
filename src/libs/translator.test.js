@@ -312,6 +312,104 @@ describe("Translator rule styles", () => {
     expect(translator.previewRule().targets).toEqual([]);
   });
 
+  test("prioritizes real viewport entries over the observer margin and counts attached translations", async () => {
+    document.body.innerHTML =
+      '<main id="root"><p>Off screen paragraph</p><p>On screen paragraph</p></main>';
+    global.IntersectionObserver = class {
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe(target) {
+        const top = target.textContent.startsWith("Off") ? 2000 : 20;
+        this.callback([
+          {
+            target,
+            isIntersecting: true,
+            boundingClientRect: { top, bottom: top + 18, left: 10, right: 100 },
+          },
+        ]);
+      }
+      disconnect() {}
+      unobserve() {}
+    };
+    let complete;
+    apiTranslate
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            complete = resolve;
+          })
+      )
+      .mockRejectedValueOnce(new Error("unavailable"));
+    const translator = createTranslator({}, { transInterval: 250 });
+    await flushAsync();
+    await flushAsync();
+    expect(apiTranslate.mock.calls[0][0]).toMatchObject({
+      text: "On screen paragraph",
+      priority: "viewport",
+    });
+    const { onQueueChange } = apiTranslate.mock.calls[0][0];
+    onQueueChange(true);
+    expect(translator.translationProgress).toEqual({
+      total: 2,
+      done: 0,
+      queued: 1,
+      pending: 1,
+      failed: 1,
+    });
+    onQueueChange(false);
+    expect(translator.translationProgress.queued).toBe(0);
+    complete({ trText: "译文", isSame: false });
+    await flushAsync();
+    expect(translator.translationProgress).toEqual({
+      total: 2,
+      done: 1,
+      pending: 0,
+      queued: 0,
+      failed: 1,
+    });
+    document.querySelector("p").remove();
+    expect(translator.translationProgress).toEqual({
+      total: 1,
+      done: 1,
+      pending: 0,
+      queued: 0,
+      failed: 0,
+    });
+    translator.disable();
+    expect(translator.translationProgress.total).toBe(0);
+  });
+
+  test("eager page translation starts with paragraphs in the current viewport", async () => {
+    document.body.innerHTML =
+      '<main id="root"><p>Above the fold after scrolling past it</p><p>Current reading paragraph</p></main>';
+    document.querySelectorAll("p")[1].getBoundingClientRect = () => ({
+      top: 40,
+      bottom: 55,
+      left: 1,
+      right: 200,
+    });
+    createTranslator(
+      {},
+      {
+        transApis: [
+          {
+            ...createApiSetting(DEFAULT_API_SETTING.apiSlug),
+            transAllnow: true,
+          },
+        ],
+      }
+    );
+    await flushAsync();
+    expect(apiTranslate.mock.calls[0][0]).toMatchObject({
+      priority: "viewport",
+      text: "Current reading paragraph",
+    });
+    expect(apiTranslate.mock.calls[1][0].text).toBe(
+      "Above the fold after scrolling past it"
+    );
+  });
+
   let originalIntersectionObserver;
   let originalCSSStyleSheet;
   let originalScrollBy;

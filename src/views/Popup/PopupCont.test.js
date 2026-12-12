@@ -17,7 +17,7 @@ jest.mock("../../hooks/MouseHover", () => ({
 /* eslint-disable testing-library/no-container, testing-library/no-unnecessary-act */
 import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import PopupCont from "./PopupCont";
+import PopupCont, { resolvePopupTextStyles } from "./PopupCont";
 import { getVisibleServices } from "./services";
 import { tryClearCaches } from "../../libs/cache";
 import { saveRule } from "../../libs/rules";
@@ -29,6 +29,7 @@ import {
   MSG_TRANS_GETRULE,
   MSG_TRANS_PUTRULE,
   MSG_TRANS_TOGGLE,
+  MSG_TRANS_PROGRESS,
   MSG_MOUSEHOVER_TOGGLE,
   MSG_TOUCH_TRANSLATE_MODE_SET,
   MSG_TOUCH_TRANSLATE_STATE,
@@ -915,11 +916,18 @@ describe("PopupCont capability parity", () => {
     }
   });
 
-  test("keeps page options and site tools available without an advanced disclosure", async () => {
+  test("folds scan and maintenance tools while keeping site save visible", async () => {
     const view = renderPopupCont();
     try {
       await flushEffects();
-      expect(view.container.querySelector(".kt-popup-disclosure")).toBeNull();
+      const advanced = view.container.querySelector(
+        "details.kt-popup-advanced"
+      );
+      expect(advanced.open).toBe(false);
+      expect(advanced.querySelector(".kt-popup-cache-button")).not.toBeNull();
+      expect(advanced.querySelector(".kt-popup-save-button")).toBeNull();
+      act(() => advanced.querySelector("summary").click());
+      expect(advanced.open).toBe(true);
       expect(
         [
           ...view.container.querySelectorAll(
@@ -1117,6 +1125,28 @@ describe("PopupCont capability parity", () => {
     view.cleanup();
   });
 
+  test("puts reading styles first without changing saved or custom style order", () => {
+    const styles = [
+      "style_none",
+      "under_line",
+      "marker",
+      "dot_line",
+      "blockquote",
+      "custom",
+    ].map((styleSlug) => ({ styleSlug }));
+    expect(
+      resolvePopupTextStyles(styles).map((style) => style.styleSlug)
+    ).toEqual([
+      "style_none",
+      "marker",
+      "blockquote",
+      "under_line",
+      "dot_line",
+      "custom",
+    ]);
+    expect(styles[1].styleSlug).toBe("under_line");
+  });
+
   test("shows all style choices in a portal menu and keeps the selected custom style", async () => {
     const processActions = jest.fn(({ args }) => ({ rule: args }));
     const view = renderPopupCont({ processActions }, { statefulRule: true });
@@ -1276,7 +1306,7 @@ describe("PopupCont capability parity", () => {
     expect(group.previousElementSibling.className).toBe(
       "kt-popup-settings-grid"
     );
-    expect(group.nextElementSibling.className).toBe("kt-popup-bottom-actions");
+    expect(group.nextElementSibling.className).toBe("kt-popup-advanced");
     expect(group.getAttribute("role")).toBe("group");
     expect(group.closest('[aria-disabled="true"]')).toBeNull();
     expect(setting).toEqual({
@@ -1410,6 +1440,111 @@ describe("PopupCont capability parity", () => {
     view.cleanup();
   });
 
+  test("reports real progress past the old timer and stops polling when hidden", async () => {
+    jest.useFakeTimers();
+    let progress = { total: 12, done: 4, failed: 1, pending: 7, queued: 5 };
+    const processActions = jest.fn(() => ({ progress }));
+    const view = renderPopupCont({ processActions });
+    try {
+      await flushEffects();
+      await act(async () => jest.advanceTimersByTime(100));
+      expect(processActions).toHaveBeenCalledWith({
+        action: MSG_TRANS_PROGRESS,
+      });
+      expect(view.container.querySelector("progress").value).toBe(4);
+      expect(view.container.querySelector("progress").max).toBe(12);
+      expect(
+        view.container.querySelector(".kt-popup-progress__failed")
+      ).not.toBeNull();
+      expect(
+        view.container.querySelector(".kt-popup-progress__queued")
+      ).not.toBeNull();
+      progress = { ...progress, queued: 0 };
+      await act(async () => jest.advanceTimersByTime(1000));
+      expect(
+        view.container.querySelector(".kt-popup-progress__queued")
+      ).toBeNull();
+      expect(
+        view.container.querySelector(".kt-popup-hero").getAttribute("aria-busy")
+      ).toBe("true");
+      progress = { total: 12, done: 12, failed: 0, pending: 0, queued: 0 };
+      await act(async () => jest.advanceTimersByTime(400));
+      expect(view.container.querySelector("progress").value).toBe(12);
+      expect(
+        view.container.querySelector(".kt-popup-hero").getAttribute("aria-busy")
+      ).toBe("false");
+      view.rerender({ isVisible: false });
+      processActions.mockClear();
+      await act(async () => jest.advanceTimersByTime(2000));
+      expect(processActions).not.toHaveBeenCalled();
+    } finally {
+      view.cleanup();
+    }
+  });
+
+  test("targets the active frame for progress and shows the stored auto-translate preference", async () => {
+    jest.useFakeTimers();
+    getRulesWithDefault.mockResolvedValue([
+      { pattern: "*", transOpen: "false" },
+      { pattern: "hostname:example.com", transOpen: "*" },
+    ]);
+    const view = renderPopupCont({
+      targetTab: { id: 73, url: "https://example.com/" },
+      documentInfo: { frameId: 5, token: "active" },
+    });
+    try {
+      await flushEffects();
+      await act(async () => jest.advanceTimersByTime(100));
+      expect(mockSendTabMsg).toHaveBeenCalledWith(
+        MSG_TRANS_PROGRESS,
+        undefined,
+        { frameId: 5 },
+        73,
+        "active"
+      );
+      expect(
+        view.container
+          .querySelector(".kt-popup-auto-site")
+          .getAttribute("aria-checked")
+      ).toBe("false");
+      expect(
+        view.container
+          .querySelector(".kt-popup-translate-button")
+          .getAttribute("aria-pressed")
+      ).toBe("true");
+    } finally {
+      view.cleanup();
+    }
+  });
+
+  test("saves automatic translation independently of the current page toggle", async () => {
+    getRulesWithDefault.mockResolvedValue([
+      { pattern: "example.com", transOpen: "false" },
+    ]);
+    const view = renderPopupCont();
+    try {
+      await flushEffects();
+      const button = view.container.querySelector(".kt-popup-auto-site");
+      expect(button.getAttribute("aria-checked")).toBe("false");
+      act(() => button.click());
+      expect(button.getAttribute("aria-checked")).toBe("true");
+      expect(saveRule).not.toHaveBeenCalled();
+      await act(async () =>
+        view.container.querySelector(".kt-popup-save-button").click()
+      );
+      expect(saveRule).toHaveBeenCalledWith(
+        expect.objectContaining({ pattern: "example.com", transOpen: "true" })
+      );
+      expect(
+        view.container
+          .querySelector(".kt-popup-translate-button")
+          .getAttribute("aria-pressed")
+      ).toBe("true");
+    } finally {
+      view.cleanup();
+    }
+  });
+
   test("merges only a confirmed translation state from an async action", async () => {
     jest.useFakeTimers();
     let resolveAction;
@@ -1460,10 +1595,6 @@ describe("PopupCont capability parity", () => {
     });
 
     expect(mainAction.disabled).toBe(false);
-    expect(
-      view.container.querySelector(".kt-popup-hero").getAttribute("aria-busy")
-    ).toBe("true");
-    act(() => jest.runOnlyPendingTimers());
     expect(
       view.container.querySelector(".kt-popup-hero").getAttribute("aria-busy")
     ).toBe("false");

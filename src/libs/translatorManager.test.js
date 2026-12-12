@@ -35,6 +35,7 @@ jest.mock("../config", () => ({
   EVENT_KISS_TRANSLATOR: "kiss-translator",
   MSG_HOVERNODE_TOGGLE: "hovernode-toggle",
   MSG_INPUT_TRANSLATE: "input-translate",
+  MSG_TRANS_PROGRESS: "trans-progress",
   MSG_TRANS_TOGGLE: "trans-toggle",
   MSG_TRANS_TOGGLE_ONLY: "trans-toggle-only",
   MSG_TRANS_TOGGLE_STYLE: "trans-toggle-style",
@@ -1113,6 +1114,26 @@ describe("TranslatorManager SPA lifecycle", () => {
     expect(response.setting.uiLang).toBe("en");
     expect(response.setting.tranboxSetting.transOpen).toBe(false);
     expect(mockTransboxInstances[0].isEnabled()).toBe(false);
+  });
+
+  test("reads progress from the selected document without broadcasting", () => {
+    const manager = createManager();
+    manager.start();
+    const progress = { total: 10, done: 5, pending: 4, queued: 2, failed: 1 };
+    mockTranslatorInstances[0].translationProgress = progress;
+    expect(
+      sendRuntimeMessage({
+        action: "trans-progress",
+        expectedDocumentToken: "current-document",
+      })
+    ).toEqual({ progress });
+    expect(
+      sendRuntimeMessage({
+        action: "trans-progress",
+        expectedDocumentToken: "old-document",
+      })
+    ).toMatchObject({ code: "STALE_DOCUMENT" });
+    expect(sendIframeMsg).not.toHaveBeenCalled();
   });
 
   test("applies an explicit page translation state without double toggling", () => {

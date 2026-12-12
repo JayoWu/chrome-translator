@@ -2,10 +2,23 @@
 import createCache from "@emotion/cache";
 import { CacheProvider } from "@emotion/react";
 import { act } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createRoot } from "react-dom/client";
 import PopupStylePreview from "./PopupStylePreview";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+test.each(["fuzzy", "blink"])("keeps the %s label legible", (styleSlug) => {
+  expect(
+    renderToStaticMarkup(
+      <PopupStylePreview
+        styleSlug={styleSlug}
+        previewCode="opacity: 0;"
+        label="Preview"
+      />
+    )
+  ).toBe("<span>Preview</span>");
+});
 
 test("inserts preview styles and keyframes into the active ShadowRoot cache", () => {
   const host = document.createElement("div");

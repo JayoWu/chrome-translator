@@ -1,4 +1,5 @@
 import { DEFAULT_FETCH_INTERVAL, DEFAULT_FETCH_LIMIT } from "../config";
+import { insertByPriority } from "./translationPriority";
 import { kissLog } from "./log";
 
 /**
@@ -111,9 +112,16 @@ class TaskPool {
    * @param {*} args - 函数的参数
    * @returns {Promise} 返回一个在任务完成后 resolve 的 Promise
    */
-  push(fn, args) {
+  push(fn, args, priority) {
     return new Promise((resolve, reject) => {
-      this.#pool.push({ fn, args, resolve, reject, retry: 0 });
+      insertByPriority(this.#pool, {
+        fn,
+        args,
+        resolve,
+        reject,
+        retry: 0,
+        priority,
+      });
       this.#scheduleNext();
     });
   }

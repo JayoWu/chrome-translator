@@ -362,3 +362,34 @@ test("forwards native deltas before the terminal streaming response", async () =
   });
   await expect(streaming).resolves.toEqual({ streamed: true });
 });
+
+test("prioritizes selections over visible and prefetched pages across tabs", async () => {
+  const requests = Array.from({ length: 5 }, (_, index) =>
+    handleChatGPTCommand(
+      { command: "translate", body: { index } },
+      senderFor(index)
+    )
+  );
+  requests.push(
+    streamChatGPTTranslation({ index: 5 }, senderFor(5), {
+      priority: "viewport",
+    })
+  );
+  requests.push(
+    streamChatGPTTranslation({ index: 6 }, senderFor(6), {
+      priority: "selection",
+    })
+  );
+  expect(sentRequests()).toHaveLength(4);
+  for (let index = 0; index < requests.length; index++) {
+    mockListeners.message({
+      id: sentRequests()[index].id,
+      ok: true,
+      data: "done",
+    });
+  }
+  await Promise.all(requests);
+  expect(sentRequests().map((r) => r.body.index)).toEqual([
+    0, 1, 2, 3, 6, 5, 4,
+  ]);
+});

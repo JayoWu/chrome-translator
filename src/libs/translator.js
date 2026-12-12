@@ -1,3 +1,4 @@
+import { injectGlobal } from "@emotion/css";
 import { TouchParagraph, touchParent, isTouchExcluded } from "./touchParagraph";
 import { isInBlacklist } from "./blacklist";
 import {
@@ -66,6 +67,12 @@ import { isSameStorageValue } from "./storageEquality";
  */
 // Only wrappers created by this runtime are trusted across instance recreation.
 const touchTranslationOwners = new WeakMap();
+const inViewport = (rect) =>
+  rect &&
+  rect.bottom > 0 &&
+  rect.top < window.innerHeight &&
+  rect.right > 0 &&
+  rect.left < window.innerWidth;
 
 function getRuntimeApiSettings(api) {
   if (!api) return api;
@@ -1236,7 +1243,23 @@ export class Translator {
 
   // 创建样式
   #createTextStyles() {
-    const [textClass, textStyles] = genTextClass(this.#setting.customStyles);
+    const [textClass, builtins] = genTextClass(this.#setting.customStyles);
+    // A hidden break means translation-only mode. Keep the site's own
+    // typography there, for inline text and for custom translation styles.
+    const block = `.${Translator.KISS_CLASS.warpper}:has(> br:not([hidden]))`;
+    const inner = `.${Translator.KISS_CLASS.inner}.${textClass[OPT_STYLE_NONE]}`;
+    const paragraph = `:where(p, li, dd, blockquote) > ${block}:has(> ${inner})`;
+    const bilingual = `
+      ${block} > ${inner} {
+        line-height: 1.75;
+        overflow-wrap: anywhere;
+        color: color-mix(in srgb, currentColor 92%, transparent);
+      }
+      ${paragraph} { display: block; margin-block: .35em; }
+      ${paragraph} > br { display: none; }
+    `;
+    injectGlobal(bilingual);
+    const textStyles = builtins + bilingual;
     this.#textClass = textClass;
     this.#textStylesRaw = textStyles;
 
@@ -1363,9 +1386,15 @@ export class Translator {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             this.#viewNodes.add(entry.target);
-            pending.add(entry.target);
-            flush();
+            if (inViewport(entry.boundingClientRect)) {
+              pending.delete(entry.target);
+              this.#performSyncNode(entry.target, "viewport");
+            } else {
+              pending.add(entry.target);
+              flush();
+            }
           } else {
+            pending.delete(entry.target);
             this.#viewNodes.delete(entry.target);
           }
         });
@@ -2469,7 +2498,7 @@ export class Translator {
   }
 
   // 开始/重新监控节点
-  #startObserveNode(node) {
+  #startObserveNode(node, deferred = null) {
     // todo: DocumentFragment 无法被 this.#io.observe
     if (!Translator.isElement(node)) return;
     this.#touchCandidates.add(node);
@@ -2495,7 +2524,13 @@ export class Translator {
 
     if (!this.#observedNodes.has(node) && this.#enabled && this.#transAllnow) {
       this.#observedNodes.add(node);
-      this.#processNode(node);
+      if (inViewport(node.getBoundingClientRect())) {
+        this.#processNode(node, { priority: "viewport" });
+      } else if (deferred) {
+        deferred.push(node);
+      } else {
+        this.#processNode(node);
+      }
       return;
     }
 
@@ -2532,9 +2567,11 @@ export class Translator {
 
   #scanNode(rootNode) {
     if (this.#editorPaused) return;
+    const deferred = [];
     visitTranslationTargets(rootNode, this.#targetOptions(), (node) =>
-      this.#startObserveNode(node)
+      this.#startObserveNode(node, deferred)
     );
+    deferred.forEach((node) => this.#processNode(node));
   }
 
   // Read-only structural candidates, before language and request filtering.
@@ -3389,6 +3426,7 @@ export class Translator {
 
       wrapper = document.createElement(this.#translationTagName);
       wrapper.className = `${Translator.KISS_CLASS.warpper} notranslate`;
+      if (!options.touch) wrapper.dataset.ktProgress = "pending";
       touchTranslationOwners.set(wrapper, hostNode);
 
       const inner = document.createElement(transTag);
@@ -3528,7 +3566,13 @@ export class Translator {
           processedString,
           deLang,
           onStreamChunk,
-          options.touch ? this.#hoverBubbleApiSetting : null
+          options.touch ? this.#hoverBubbleApiSetting : null,
+          options.touch ? "selection" : options.priority,
+          options.touch
+            ? undefined
+            : (queued) => {
+                wrapper.dataset.ktProgress = queued ? "queued" : "pending";
+              }
         );
         translatedText = result.trText;
         isSameLang = result.isSame;
@@ -3588,6 +3632,7 @@ export class Translator {
           );
           if (separator) separator.hidden = hideOrigin;
           inner.innerHTML = trustedHTML;
+          if (!options.touch) wrapper.dataset.ktProgress = "done";
 
           let originalWrapper = null;
           if (wrapOriginal === "true") {
@@ -3663,19 +3708,17 @@ export class Translator {
 
       // 失败重试按钮
       try {
-        const lastWrapper = hostNode.querySelector(
-          `:scope > .${Translator.KISS_CLASS.warpper}:last-of-type`
-        );
-        if (lastWrapper) {
-          const inner = lastWrapper.querySelector(
+        if (wrapper) {
+          if (!options.touch) wrapper.dataset.ktProgress = "failed";
+          const inner = wrapper.querySelector(
             `.${Translator.KISS_CLASS.inner}`
           );
           if (inner) {
             inner.textContent = "";
             const retryNode = this.#createRetryErrorNode(errorText, () => {
               this.#withViewportAnchor(() => {
-                touchTranslationOwners.delete(lastWrapper);
-                lastWrapper.remove();
+                touchTranslationOwners.delete(wrapper);
+                wrapper.remove();
               });
               this.#processedNodes.delete(hostNode);
               this.#translateNodeGroup(nodes, hostNode, deLang, options);
@@ -4001,7 +4044,8 @@ overflow-wrap: anywhere !important;`;
         text,
         deLang,
         null,
-        this.#hoverBubbleApiSetting
+        this.#hoverBubbleApiSetting,
+        "selection"
       );
       if (
         this.#hoverBubbleRunId !== currentRunId ||
@@ -4249,7 +4293,9 @@ overflow-wrap: anywhere !important;`;
     text,
     deLang = "",
     onStreamChunk = null,
-    apiSettingOverride = null
+    apiSettingOverride = null,
+    priority,
+    onQueueChange
   ) {
     const { toLang, transStartHook } = this.#rule;
     const fromLang = deLang || this.#rule.fromLang;
@@ -4278,6 +4324,8 @@ overflow-wrap: anywhere !important;`;
       glossary,
       onStreamChunk,
       textFormat: "html",
+      priority,
+      onQueueChange,
       translateVariants: this.#setting.translateVariants,
     };
 
@@ -4672,17 +4720,17 @@ overflow-wrap: anywhere !important;`;
   }
 
   // 刷新节点翻译
-  #refreshNode(node) {
+  #refreshNode(node, priority) {
     this.#cleanupDirectTranslations(node);
     this.#processedNodes.delete(node);
-    this.#processNode(node);
+    this.#processNode(node, { priority });
   }
 
   // 使指定节点的状态与当前的全局同步
-  #performSyncNode(node) {
+  #performSyncNode(node, priority) {
     const appliedRule = this.#processedNodes.get(node);
     if (!appliedRule) {
-      this.#enabled && this.#processNode(node);
+      this.#enabled && this.#processNode(node, { priority });
       return;
     }
 
@@ -4717,7 +4765,7 @@ overflow-wrap: anywhere !important;`;
         wrapOriginal,
         originalTextStyle,
       });
-      this.#refreshNode(node); // 会自动应用新样式
+      this.#refreshNode(node, priority); // 会自动应用新样式
       return;
     }
 
@@ -5327,6 +5375,35 @@ overflow-wrap: anywhere !important;`;
     } else if (!shouldEnable && this.#transOnlyRevertEnabled) {
       this.#disableTransOnlyRevert();
     }
+  }
+
+  // Only read while the popup is open. Removed paragraphs, retries and
+  // skipped languages are naturally excluded from the current snapshot.
+  get translationProgress() {
+    const wrappers = new Set();
+    for (const root of this.#rootNodes) {
+      if (!root.isConnected) continue;
+      root
+        .querySelectorAll(`.${Translator.KISS_CLASS.warpper}[data-kt-progress]`)
+        .forEach((node) => wrappers.add(node));
+    }
+    const progress = {
+      total: wrappers.size,
+      done: 0,
+      failed: 0,
+      pending: 0,
+      queued: 0,
+    };
+    for (const node of wrappers) {
+      const status = node.dataset.ktProgress;
+      if (status === "done") progress.done++;
+      else if (status === "failed") progress.failed++;
+      else {
+        progress.pending++;
+        if (status === "queued") progress.queued++;
+      }
+    }
+    return progress;
   }
 
   get setting() {

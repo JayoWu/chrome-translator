@@ -1,4 +1,30 @@
 const labels = {
+  popup_more_page: ["更多页面选项", "More page options", "更多頁面選項"],
+  popup_auto_site: [
+    "自动翻译本站",
+    "Always translate this site",
+    "自動翻譯本站",
+  ],
+  popup_progress_done: [
+    "已译 {done} / {total} 段",
+    "{done} / {total} translated",
+    "已譯 {done} / {total} 段",
+  ],
+  popup_progress_failed: ["失败 {count}", "{count} failed", "失敗 {count}"],
+  popup_progress_pending: [
+    "翻译中 {count}",
+    "{count} active",
+    "翻譯中 {count}",
+  ],
+  popup_progress_queued: ["排队 {count}", "{count} queued", "排隊 {count}"],
+  popup_progress_hint: [
+    "排队指本页等待分批发送的段落。滚动加载更多内容时，总数会增加。",
+    "Queued paragraphs are waiting for a batch on this page. The total grows as you scroll.",
+    "排隊指本頁等待分批送出的段落。捲動載入更多內容時，總數會增加。",
+  ],
+  popup_expand_word: ["展开完整翻译", "Full translation", "展開完整翻譯"],
+  popup_collapse_word: ["精简释义", "Quick definition", "精簡釋義"],
+
   popup_text_request_failed: [
     "请求失败（{status}）",
     "Request failed ({status})",
@@ -101,6 +127,7 @@ const labels = {
   popup_bilingual: ["双语对照", "Bilingual", "雙語對照"],
   popup_translation_only: ["仅译文", "Translation only", "僅譯文"],
   popup_style: ["样式", "Style", "樣式"],
+  popup_style_reading: ["默认阅读", "Reading", "預設閱讀"],
   popup_save_site: ["保存到本站", "Save for this site", "儲存至本站"],
   popup_save_changes: [
     "保存 {count} 项修改",

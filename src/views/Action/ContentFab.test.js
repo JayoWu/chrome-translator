@@ -121,13 +121,14 @@ describe.each(["document", "shadow root"])("ContentFab in %s", (context) => {
     return event;
   };
 
-  test("uses Material 3 regular FAB geometry for edge snapping", () => {
+  test("uses compact FAB geometry for edge snapping", () => {
     render();
 
     expect(draggableProps).toEqual(
       expect.objectContaining({
-        width: 56,
-        height: 56,
+        width: 44,
+        height: 44,
+        idleOpacity: 0.72,
         snapEdge: true,
         fitContent: true,
       })

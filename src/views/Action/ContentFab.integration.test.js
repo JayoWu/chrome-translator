@@ -122,11 +122,11 @@ describe.each(["document", "shadow root"])(
 
     const wrapper = () => fab().closest('[style*="position: fixed"]');
 
-    test("preserves the legacy appearance when preferences are missing", () => {
+    test("uses compact idle appearance when preferences are missing", () => {
       render();
 
-      expect(wrapper().style.transform).toBe("translate(-28px, 100px)");
-      expect(wrapper().style.opacity).toBe("1");
+      expect(wrapper().style.transform).toBe("translate(-22px, 100px)");
+      expect(wrapper().style.opacity).toBe("0.72");
     });
 
     test.each([
@@ -153,10 +153,10 @@ describe.each(["document", "shadow root"])(
     );
 
     test.each([
-      [null, -28],
-      ["80", -28],
-      [NaN, -28],
-      [Infinity, -28],
+      [null, -22],
+      ["80", -22],
+      [NaN, -22],
+      [Infinity, -22],
       [0, -12],
       [200, -48],
     ])(
@@ -189,7 +189,7 @@ describe.each(["document", "shadow root"])(
         expect(wrapper().style.opacity).toBe("0.35");
 
         render({ halfHide: true, opacity: 0.6 });
-        expect(wrapper().style.transform).toBe("translate(-28px, 100px)");
+        expect(wrapper().style.transform).toBe("translate(-22px, 100px)");
         expect(wrapper().style.opacity).toBe("0.6");
       }
     );
@@ -205,14 +205,14 @@ describe.each(["document", "shadow root"])(
     test.each([
       [0, "0.1"],
       [2, "1"],
-      [NaN, "1"],
-      ["0.4", "1"],
-      [null, "1"],
+      [NaN, "0.72"],
+      ["0.4", "0.72"],
+      [null, "0.72"],
     ])("keeps an invalid stored opacity %p visible", (opacity, expected) => {
       render({ halfHide: null, opacity });
 
       expect(wrapper().style.opacity).toBe(expected);
-      expect(wrapper().style.transform).toBe("translate(-28px, 100px)");
+      expect(wrapper().style.transform).toBe("translate(-22px, 100px)");
     });
 
     test.each([
@@ -264,11 +264,11 @@ describe.each(["document", "shadow root"])(
         expect(focusFab).not.toHaveBeenCalled();
         expect(menu()).toBeNull();
         expect(fab().getAttribute("aria-expanded")).toBe("false");
-        expect(draggable().style.transform).toBe("translate(-28px, 100px)");
+        expect(draggable().style.transform).toBe("translate(-22px, 100px)");
 
         act(() => window.dispatchEvent(new Event("focus")));
 
-        expect(draggable().style.transform).toBe("translate(-28px, 100px)");
+        expect(draggable().style.transform).toBe("translate(-22px, 100px)");
         expect(focusRoot().activeElement).not.toBe(fab());
         act(() => fab().focus());
         expect(draggable().style.transform).toBe("translate(0px, 100px)");
@@ -299,7 +299,7 @@ describe.each(["document", "shadow root"])(
 
         expect(menu()).toBeNull();
         expect(focusRoot().activeElement).not.toBe(focusedItem);
-        expect(draggable().style.transform).toBe("translate(-28px, 100px)");
+        expect(draggable().style.transform).toBe("translate(-22px, 100px)");
         hidden.mockReturnValue(false);
         visibility.mockReturnValue("visible");
         act(() => {
@@ -307,7 +307,7 @@ describe.each(["document", "shadow root"])(
           window.dispatchEvent(new Event("focus"));
         });
         expect(menu()).toBeNull();
-        expect(draggable().style.transform).toBe("translate(-28px, 100px)");
+        expect(draggable().style.transform).toBe("translate(-22px, 100px)");
       }
     );
 

@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
-import { sleep, limitNumber } from "../libs/utils";
+import { sleep, isValidWord } from "../libs/utils";
 import { isMobile } from "../libs/mobile";
 import {
   detectLangFast,
@@ -18,11 +18,7 @@ import {
   OPT_TRANBOX_INTERACT_CLICK,
   OPT_TRANBOX_INTERACT_DBLCLICK,
 } from "../config";
-import {
-  getMaxTranBoxX,
-  getMaxTranBoxY,
-  getTranBoxOuterHeight,
-} from "../libs/tranboxPosition";
+import { getFollowBoxPosition } from "../libs/tranboxPosition";
 
 const TRANBTN_SIZE = 40;
 const TRANBTN_MOUSE_GAP = isMobile ? 16 : 12;
@@ -183,25 +179,6 @@ function getSelectionButtonPosition(rect, btnOffsetX = 0, btnOffsetY = 0) {
   return clampButtonPosition(rect.right + offsetX, rect.bottom + offsetY);
 }
 
-/**
- * 计算翻译框跟随选区时的最佳显示位置。
- * 默认显示在选区下方，若下方空间不足则智能翻转到上方。若选区过大导致上下均无空间，则停靠在视口顶部。
- */
-function getFollowBoxPosition(rect, boxOffsetX, boxOffsetY, boxSize) {
-  const x = (rect.left + rect.right) / 2 + boxOffsetX;
-  const bottomY = rect.bottom + boxOffsetY;
-  const maxY = getMaxTranBoxY(boxSize.h);
-  const y =
-    bottomY + getTranBoxOuterHeight(boxSize.h) > window.innerHeight
-      ? rect.top - getTranBoxOuterHeight(boxSize.h) - boxOffsetY
-      : bottomY;
-
-  return {
-    x: limitNumber(x, 0, getMaxTranBoxX(boxSize.w)),
-    y: limitNumber(y, 0, maxY),
-  };
-}
-
 function getTargetContext(target) {
   const element =
     target?.nodeType === Node.ELEMENT_NODE ? target : target?.parentElement;
@@ -256,6 +233,7 @@ export default function useSelectionController({
   const [showBtn, setShowBtn] = useState(false);
   const [selectedText, setSelText] = useState("");
   const [text, setText] = useState("");
+  const [selectionRect, setSelectionRect] = useState(null);
   const [textContext, setTextContext] = useState("");
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const selectionRootRef = useRef(document);
@@ -289,6 +267,11 @@ export default function useSelectionController({
     pendingSelectionRef.current = snapshot;
     setSelText(snapshot.text);
     setTextContext(snapshot.context);
+    setSelectionRect(
+      snapshot.source === "page" && isValidWord(snapshot.text)
+        ? snapshot.rect
+        : null
+    );
     setShowBtn(false);
     setText(snapshot.text);
     setShowBox(true);
@@ -336,7 +319,8 @@ export default function useSelectionController({
   const shouldSuppressSelection = useCallback(
     async (text) => {
       if (isPureNumberText(text)) return true;
-      if (typeof text !== "string" || !text.trim()) return false;
+      if (!skipLangs.length || typeof text !== "string" || !text.trim())
+        return false;
 
       // 先进行同步字符集快判（零开销），能明确识别的语言直接走判定
       const quickLang = quickDetectLang(text);
@@ -455,7 +439,7 @@ export default function useSelectionController({
         : document;
 
       const pointerPosition = getPointerPosition(e);
-      await sleep(isFromTranbox ? 0 : 200);
+      await sleep(isFromTranbox ? 0 : 16);
 
       selectionRootRef.current = selectionRoot;
 
@@ -601,6 +585,7 @@ export default function useSelectionController({
     text,
     setText,
     textContext,
+    selectionRect,
     position,
     setPosition,
     handleOpenTranbox,

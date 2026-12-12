@@ -611,6 +611,7 @@ export class InputTranslator {
 
       // 调用翻译 API
       const { trText, isSame } = await apiTranslate({
+        priority: "selection",
         text,
         fromLang,
         toLang,

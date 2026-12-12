@@ -1,4 +1,5 @@
 import { browser } from "./browser";
+import { insertByPriority } from "./translationPriority";
 
 let port;
 let nextId = 0;
@@ -159,6 +160,7 @@ const startNativeRequest = ({
   owner,
   signal,
   onDelta,
+  priority,
   stream = false,
 }) => {
   if (signal?.aborted || (command === "translate" && accountChanges.size))
@@ -224,8 +226,9 @@ const startNativeRequest = ({
       signal,
       abort,
       onDelta,
+      priority,
     });
-    queued.push(id);
+    insertByPriority(queued, id, (key) => pending.get(key)?.priority);
     signal?.addEventListener?.("abort", abort, { once: true });
     if (signal?.aborted) {
       abort();
@@ -261,13 +264,19 @@ export async function handleChatGPTCommand(args, sender) {
   ) {
     throw new Error("Open ChatGPT settings to manage your account");
   }
-  return startNativeRequest({ command, body, requestId, owner });
+  return startNativeRequest({
+    command,
+    body,
+    requestId,
+    owner,
+    priority: args.priority,
+  });
 }
 
 export async function streamChatGPTTranslation(
   body,
   sender,
-  { signal, onDelta } = {}
+  { signal, onDelta, priority } = {}
 ) {
   if (sender?.id !== browser.runtime.id) throw new Error("Invalid sender");
   const result = await startNativeRequest({
@@ -276,6 +285,7 @@ export async function streamChatGPTTranslation(
     owner: ownerOf(sender),
     signal,
     onDelta,
+    priority,
     stream: true,
   });
   if (signal?.aborted || result?.error === "Aborted") {

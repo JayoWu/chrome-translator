@@ -29,6 +29,7 @@ import {
   OPT_SHORTCUT_STYLE,
   OPT_SHORTCUT_POPUP,
   OPT_SHORTCUT_SETTING,
+  MSG_TRANS_PROGRESS,
   MSG_TRANS_TOGGLE,
   MSG_TRANS_TOGGLE_ONLY,
   MSG_TRANS_TOGGLE_STYLE,
@@ -953,6 +954,8 @@ export default class TranslatorManager {
         code: "STALE_DOCUMENT",
       };
     }
+    if (action === MSG_TRANS_PROGRESS)
+      return { progress: this._translator?.translationProgress };
     if (action === MSG_TOUCH_TRANSLATE_STATE)
       return { touchTranslate: this.#getTouchState() };
     if (action === MSG_TOUCH_TRANSLATE_MODE_SET) {

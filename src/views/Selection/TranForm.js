@@ -122,6 +122,7 @@ export default function TranForm({
   toLang2: initToLang2,
   transApis,
   simpleStyle = false,
+  compactWord = false,
   langDetector: initLangDetector = "-",
   translateVariants = true,
   parseLatex = false,
@@ -542,6 +543,7 @@ export default function TranForm({
       fromLang={fromLang}
       toLang={realToLang}
       simpleStyle={simpleStyle}
+      compactWord={compactWord}
       apiSlug={slug}
       transApis={transApis}
       isPlayground={isPlaygound}
@@ -1009,7 +1011,11 @@ export default function TranForm({
       {(defaultDictAvailable || aiDictAvailable) && (
         <Box
           className={
-            isPlaygound ? "kt-playground-translator__auxiliary" : undefined
+            isPlaygound
+              ? "kt-playground-translator__auxiliary"
+              : compactWord
+                ? "kt-word-dictionary"
+                : undefined
           }
         >
           {aiDictAvailable ? (
@@ -1049,7 +1055,11 @@ export default function TranForm({
                   aria-labelledby={defaultDictionaryTabId}
                 >
                   {isWord && OPT_DICT_MAP.has(enDict) && (
-                    <DictCont text={text} enDict={enDict} />
+                    <DictCont
+                      text={text}
+                      enDict={enDict}
+                      compact={compactWord}
+                    />
                   )}
                   {isSingleChineseChar(text) && <Zdic text={text} />}
                 </Box>
@@ -1079,7 +1089,7 @@ export default function TranForm({
           ) : (
             <>
               {isWord && OPT_DICT_MAP.has(enDict) && (
-                <DictCont text={text} enDict={enDict} />
+                <DictCont text={text} enDict={enDict} compact={compactWord} />
               )}
               {isSingleChineseChar(text) && <Zdic text={text} />}
             </>
@@ -1088,7 +1098,8 @@ export default function TranForm({
       )}
 
       {/* 3. Show enabled input suggestions for valid English words. */}
-      {isWord &&
+      {!compactWord &&
+        isWord &&
         OPT_SUG_MAP.has(enSug) &&
         (isPlaygound ? (
           <Box className="kt-playground-translator__auxiliary">

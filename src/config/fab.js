@@ -9,8 +9,8 @@ export const FAB_CLICK_ACTION_POPUP = 2;
 export const DEFAULT_FAB = {
   hideExceptionList: "",
   halfHide: true,
-  opacity: 1,
-  size: 56,
+  opacity: 0.72,
+  size: 44,
 };
 
 // Older stored configurations do not contain appearance preferences.

@@ -1,16 +1,13 @@
 import { ClassNames, keyframes } from "@emotion/react";
 import {
   OPT_STYLE_BLINK,
+  OPT_STYLE_FUZZY,
   OPT_STYLE_GLOW,
   OPT_STYLE_GRADIENT,
 } from "../../config/styles";
 
 const popupGradientFlow = keyframes`
   to { background-position: 200% center; }
-`;
-const popupBlink = keyframes`
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
 `;
 const popupGlow = keyframes`
   from {
@@ -26,13 +23,16 @@ const popupPreviewAnimationStyles = {
   [OPT_STYLE_GRADIENT]: {
     animation: `${popupGradientFlow} 4s linear infinite`,
   },
-  [OPT_STYLE_BLINK]: { animation: `${popupBlink} 1s infinite` },
   [OPT_STYLE_GLOW]: {
     animation: `${popupGlow} 2s ease-in-out infinite alternate`,
   },
 };
 
 export default function PopupStylePreview({ styleSlug, previewCode, label }) {
+  // Keep style names readable even when the effect hides translated text.
+  if (styleSlug === OPT_STYLE_FUZZY || styleSlug === OPT_STYLE_BLINK) {
+    return <span>{label}</span>;
+  }
   return (
     <ClassNames>
       {({ css }) => (

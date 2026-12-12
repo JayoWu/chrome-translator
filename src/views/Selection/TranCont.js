@@ -254,6 +254,7 @@ export default function TranCont({
   sourceDetectionPending = false,
   waitForSourceDetection = false,
   simpleStyle = false,
+  compactWord = false,
   isPlayground = false,
   isPopup = false,
   showProvider = true,
@@ -362,6 +363,7 @@ export default function TranCont({
 
         const translate = (requestText, requestFromLang = fromLang) =>
           apiTranslate({
+            priority: "selection",
             text: requestText,
             fromLang: requestFromLang,
             toLang,
@@ -574,6 +576,25 @@ export default function TranCont({
             : ""}
         </span>
       </section>
+    );
+  }
+
+  if (compactWord) {
+    return (
+      <div
+        className="kt-word-translation"
+        aria-live="polite"
+        aria-busy={loading}
+      >
+        <span className="kt-word-provider">
+          {apiSetting.apiName || apiSetting.apiSlug}
+        </span>
+        {error ? (
+          <span role="alert">{formatPopupError(error, i18n)}</span>
+        ) : (
+          trText || (loading && <CircularProgress size={13} />)
+        )}
+      </div>
     );
   }
 

@@ -57,6 +57,8 @@ export default function TranslationPanelHeader({
   onOpenSeparateWindow,
   draggable = false,
   compact = false,
+  wordExpanded,
+  onToggleWord,
   simpleStyleDisabled = false,
   simpleStyle,
   setSimpleStyle,
@@ -164,15 +166,27 @@ export default function TranslationPanelHeader({
       )}
 
       {/* Left: logo and version. */}
-      {!compact && (
-        <span className="kt-tranbox-header__brand">
-          <span className="kt-tranbox-header__logo">
-            <Logo size={16} />
+      {onToggleWord ? (
+        <button
+          type="button"
+          className="kt-word-toggle"
+          aria-expanded={wordExpanded}
+          onClick={onToggleWord}
+        >
+          {wordExpanded ? <UnfoldLessIcon /> : <UnfoldMoreIcon />}
+          {i18n(wordExpanded ? "popup_collapse_word" : "popup_expand_word")}
+        </button>
+      ) : (
+        !compact && (
+          <span className="kt-tranbox-header__brand">
+            <span className="kt-tranbox-header__logo">
+              <Logo size={16} />
+            </span>
+            <span className="kt-tranbox-header__title">
+              {`${process.env.REACT_APP_NAME} v${process.env.REACT_APP_VERSION}`}
+            </span>
           </span>
-          <span className="kt-tranbox-header__title">
-            {`${process.env.REACT_APP_NAME} v${process.env.REACT_APP_VERSION}`}
-          </span>
-        </span>
+        )
       )}
 
       {/* Right: always-visible actions. */}
