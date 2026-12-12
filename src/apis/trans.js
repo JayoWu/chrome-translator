@@ -43,6 +43,9 @@ import {
   INPUT_PLACE_MODEL,
   DEFAULT_USER_AGENT,
   defaultSystemPrompt,
+  defaultSystemPromptJson,
+  defaultBatchUserPromptJson,
+  defaultNobatchUserPromptConcise,
   defaultSubtitlePrompt,
   defaultNobatchPrompt,
   defaultNobatchUserPrompt,
@@ -2335,6 +2338,7 @@ export const handleDict = async ({
     fetchLimit,
     httpTimeout,
     signal,
+    priority: "selection",
   });
   if (!res) {
     throw new Error("dictionary got empty response");
@@ -2375,6 +2379,25 @@ export async function* handleTranslate(
   }
 ) {
   if (signal?.aborted) return;
+
+  // A visible article is a single queue item. With the built-in JSON
+  // template, stream its translation directly without an envelope. Keep
+  // custom prompts and their parsers paired.
+  if (
+    priority === "article" &&
+    apiSetting.apiType === OPT_TRANS_CHATGPT &&
+    texts.length === 1 &&
+    apiSetting.systemPrompt === defaultSystemPromptJson &&
+    apiSetting.batchUserPrompt === defaultBatchUserPromptJson
+  ) {
+    apiSetting = {
+      ...apiSetting,
+      useBatchFetch: false,
+      nobatchPrompt:
+        "Translate the passage faithfully. Keep all placeholders such as {{KTT0}} and {1} unchanged.",
+      nobatchUserPrompt: defaultNobatchUserPromptConcise,
+    };
+  }
 
   let history = null;
   let hisMsgs = [];

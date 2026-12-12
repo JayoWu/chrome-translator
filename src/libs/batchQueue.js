@@ -77,7 +77,7 @@ const BatchQueue = (
     const priority = queue[0]?.priority;
     const quickStart = firstViewportBatch && priority === "viewport";
     const maxCount =
-      priority === "selection"
+      priority === "selection" || priority === "article"
         ? 1
         : quickStart
           ? Math.min(3, batchSize)
@@ -219,7 +219,7 @@ const BatchQueue = (
         // A selection can match a paragraph still waiting for prefetch.
         queue.splice(queue.indexOf(task), 1);
         task.priority = priority;
-        task.args = { ...task.args, priority };
+        task.args = args;
         clearTimer();
         insertByPriority(queue, task);
       }

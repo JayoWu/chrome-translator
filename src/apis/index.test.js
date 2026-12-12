@@ -75,7 +75,13 @@ jest.mock("./trans", () => ({
   handleSummarize: jest.fn(),
 }));
 
-import { apiDict, apiSubtitle, apiTranslate } from "./index";
+import {
+  apiDict,
+  apiMicrosoftDict,
+  apiYoudaoDict,
+  apiSubtitle,
+  apiTranslate,
+} from "./index";
 import { handleDict, handleSubtitle, handleTranslate } from "./trans";
 import { fetchData, fnPolyfill } from "../libs/fetch";
 import { getSetting } from "../libs/storage";
@@ -110,6 +116,82 @@ const getBuiltinAiApiSetting = (httpTimeout) => ({
   fetchInterval: 100,
   fetchLimit: 1,
   httpTimeout,
+});
+
+describe("word dictionary recovery", () => {
+  beforeEach(() => {
+    getHttpCachePolyfill.mockResolvedValue(null);
+  });
+
+  test("retries a failed Bing request on the alternate Bing host and caches the parsed entry", async () => {
+    fetchData.mockRejectedValueOnce(new Error("Failed to fetch"))
+      .mockResolvedValueOnce(`
+      <div class="qdef">
+        <div id="headword"><h1>minute</h1></div>
+        <div>美 [ˈmɪnɪt]</div><div><a id="bigaud_us" data-mp3link="/audio"></a></div>
+        <ul><li><span class="pos">n.</span><span class="def">分钟</span></li></ul>
+      </div>
+    `);
+    const result = await apiMicrosoftDict("minutes");
+    expect(fetchData.mock.calls.map(([url]) => new URL(url).host)).toEqual([
+      "www.bing.com",
+      "cn.bing.com",
+    ]);
+    expect(result).toMatchObject({
+      word: "minute",
+      aus: [
+        { key: "美", phonetic: "ˈmɪnɪt", audio: "https://cn.bing.com/audio" },
+      ],
+      trs: [{ pos: "n.", def: "分钟" }],
+    });
+    expect(putHttpCachePolyfill).toHaveBeenCalledWith(
+      expect.stringContaining("minutes"),
+      null,
+      result
+    );
+    getHttpCachePolyfill.mockResolvedValueOnce(result);
+    await expect(apiMicrosoftDict("minutes")).resolves.toEqual(result);
+    expect(fetchData).toHaveBeenCalledTimes(2);
+  });
+
+  test("stops after one retry when Bing is offline", async () => {
+    fetchData
+      .mockRejectedValueOnce(new Error("Failed to fetch"))
+      .mockRejectedValueOnce(new Error("Failed to fetch"));
+    await expect(apiMicrosoftDict("minutes")).rejects.toThrow(
+      "Failed to fetch"
+    );
+    expect(fetchData).toHaveBeenCalledTimes(2);
+    expect(putHttpCachePolyfill).not.toHaveBeenCalled();
+  });
+
+  test("does not retry HTTP failures or empty responses", async () => {
+    fetchData
+      .mockRejectedValueOnce(new Error('{"status":429}'))
+      .mockResolvedValueOnce("<div></div>");
+    await expect(apiMicrosoftDict("minutes")).rejects.toThrow("429");
+    expect(fetchData).toHaveBeenCalledTimes(1);
+    await expect(apiMicrosoftDict("unknown")).resolves.toBeNull();
+    expect(fetchData).toHaveBeenCalledTimes(2);
+    expect(putHttpCachePolyfill).not.toHaveBeenCalled();
+  });
+
+  test("retries Youdao on the same service and does not cache a missing entry", async () => {
+    const result = {
+      ec: { word: { "return-phrase": "minutes", usphone: "ˈmɪnɪts" } },
+    };
+    fetchData
+      .mockRejectedValueOnce(new Error("signal timed out"))
+      .mockResolvedValueOnce(result)
+      .mockResolvedValueOnce({ ec: {} });
+    await expect(apiYoudaoDict("minutes")).resolves.toEqual(result);
+    expect(fetchData.mock.calls.map(([url]) => new URL(url).host)).toEqual([
+      "dict.youdao.com",
+      "dict.youdao.com",
+    ]);
+    await expect(apiYoudaoDict("unknown")).resolves.toBeNull();
+    expect(putHttpCachePolyfill).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("apiSubtitle cache identity", () => {
@@ -736,6 +818,44 @@ describe("apiTranslate prompt queue isolation", () => {
         fetchInterval: 0,
       })
     );
+  });
+
+  test("starts visible long ChatGPT paragraphs independently and streams readable terms", async () => {
+    const onStreamChunk = jest.fn();
+    const addTask = jest.fn(async (_, options) => {
+      options.onStreamChunk({ id: 0, text: "通过 {{KTT0", isComplete: false });
+      options.onStreamChunk({
+        id: 0,
+        text: "通过 {{KTT0}} 渲染",
+        isComplete: false,
+      });
+      const result = ["通过 {{KTT0}} 渲染。", "en"];
+      options.onStreamChunk({ id: 0, text: result, isComplete: true });
+      return result;
+    });
+    getBatchQueue.mockReturnValueOnce({ addTask });
+    const result = await apiTranslate({
+      text: "CUDA " + "Rendering a new view. ".repeat(19),
+      priority: "viewport",
+      textFormat: "html",
+      fromLang: "en",
+      toLang: "zh-CN",
+      apiSetting: DEFAULT_API_LIST.find(
+        (api) => api.apiType === OPT_TRANS_CHATGPT
+      ),
+      onStreamChunk,
+      useCache: false,
+    });
+    expect(addTask.mock.calls[0][1]).toMatchObject({
+      priority: "article",
+      apiSetting: { streamRenderMode: "realtime", batchConcurrency: 4 },
+    });
+    expect(onStreamChunk.mock.calls.map(([item]) => item.text)).toEqual([
+      "通过 ",
+      "通过 CUDA 渲染",
+      ["通过 CUDA 渲染。", "en"],
+    ]);
+    expect(result.trText).toBe("通过 CUDA 渲染。");
   });
 
   test("hard-protects fixed terms while leaving agent and token to ChatGPT", async () => {

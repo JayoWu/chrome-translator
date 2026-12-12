@@ -7,8 +7,14 @@ jest.mock("../libs/fetch", () => ({
   fetchStream: jest.fn(),
 }));
 jest.mock("../libs/docInfo", () => ({ getDocInfo: () => ({}) }));
-import { genTransReq, parseTransRes } from "./trans";
-import { DEFAULT_API_LIST, OPT_TRANS_CHATGPT, API_SPE_TYPES } from "../config";
+import { genTransReq, parseTransRes, handleTranslate } from "./trans";
+import {
+  DEFAULT_API_LIST,
+  OPT_TRANS_CHATGPT,
+  API_SPE_TYPES,
+  resolveApiPromptSettings,
+} from "../config";
+const { fetchStream } = require("../libs/fetch");
 
 test("ChatGPT ignores custom destination, key, headers, body and request hook", async () => {
   const setting = DEFAULT_API_LIST.find(
@@ -84,4 +90,35 @@ test("ChatGPT omits the technical-term policy when automatic protection is disab
   expect(init.body).not.toContain(
     "Preserve ambiguous terms such as agent and token"
   );
+});
+
+test("the built-in ChatGPT article streams plain text with tone and glossary", async () => {
+  const setting = resolveApiPromptSettings(
+    DEFAULT_API_LIST.find((item) => item.apiType === OPT_TRANS_CHATGPT)
+  );
+  fetchStream.mockImplementationOnce(async function* () {
+    for (const content of ["示例", "译文。"]) {
+      yield JSON.stringify({ choices: [{ delta: { content } }] });
+    }
+  });
+  const chunks = [];
+  for await (const chunk of handleTranslate(["An <i1>example</i1>."], {
+    apiSetting: { ...setting, streamRenderMode: "realtime", tone: "formal" },
+    priority: "article",
+    fromLang: "en",
+    toLang: "zh-CN",
+    from: "English",
+    to: "Chinese",
+    glossary: { example: "示例" },
+  })) {
+    chunks.push(chunk);
+  }
+  const request = JSON.parse(fetchStream.mock.calls[0][1].body);
+  const prompt = request.messages.at(-1).content;
+  expect(prompt).toContain("formal");
+  expect(prompt).toContain("示例");
+  expect(prompt).toContain("An <i1>example</i1>.");
+  expect(prompt).not.toContain("JSON array");
+  expect(chunks[0]).toMatchObject({ partialText: "示例", isComplete: false });
+  expect(chunks.at(-1)).toMatchObject({ id: 0, result: ["示例译文。"] });
 });

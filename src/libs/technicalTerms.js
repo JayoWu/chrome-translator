@@ -51,10 +51,39 @@ const ALWAYS_PROTECTED_RE = new RegExp(
 const TECHNICAL_SHAPE_RE =
   /(?<![A-Za-z0-9_])(?:[A-Za-z]*\d[A-Za-z0-9]*(?:[.+_-][A-Za-z0-9]+)*|[a-z]+[A-Z][A-Za-z0-9]*|[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*|[A-Za-z][A-Za-z0-9]*(?:[_./:-][A-Za-z0-9]+)+)(?![A-Za-z0-9_])/g;
 
+// Hyphenated prose and paired alternatives are common in abstracts. Keep
+// explicit paths, command-line flags and inline code protected.
+function isProseCompound(match) {
+  const value = match[0];
+  return (
+    /^[A-Z]?[a-z]+(?:[-/][A-Z]?[a-z]+)+$/.test(value) &&
+    value.indexOf("/") === value.lastIndexOf("/") &&
+    !/[-/\\`]/.test(match.input[match.index - 1])
+  );
+}
+
+// Keep the translator's paired tags (e.g. <i1> and </i1>) intact.
+function isPlaceholderTag(match) {
+  const { input, index } = match;
+  return (
+    input[index + match[0].length] === ">" &&
+    (input.endsWith("<", index) || input.endsWith("</", index)) &&
+    /^[A-Za-z]+\d+$/.test(match[0])
+  );
+}
+
 function collectMatches(text, regex, matches) {
   regex.lastIndex = 0;
   let match;
   while ((match = regex.exec(text))) {
+    // A bare number also matches the index in a page placeholder like {3}.
+    if (
+      regex === TECHNICAL_SHAPE_RE &&
+      (/^[\d.]+$/.test(match[0]) ||
+        isPlaceholderTag(match) ||
+        isProseCompound(match))
+    )
+      continue;
     matches.push({ start: match.index, end: regex.lastIndex, value: match[0] });
     if (match[0].length === 0) regex.lastIndex += 1;
   }

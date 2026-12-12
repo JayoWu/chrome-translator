@@ -84,6 +84,25 @@ describe("BatchQueue batch concurrency", () => {
     expect(fn).toHaveBeenCalledTimes(2);
   });
 
+  test("starts a visible article independently of short labels and leaves the quick batch available", async () => {
+    jest.useFakeTimers();
+    const fn = jest.fn(async (texts) => texts);
+    const queue = createBatchQueue(fn, {
+      batchSize: 20,
+      batchInterval: 400,
+      batchConcurrency: 2,
+    });
+    const title = queue.addTask("title", { priority: "viewport" });
+    const abstract = queue.addTask("long abstract", { priority: "article" });
+    expect(fn.mock.calls.map(([texts]) => texts)).toEqual([["long abstract"]]);
+    jest.advanceTimersByTime(16);
+    expect(fn.mock.calls[1][0]).toEqual(["title"]);
+    await expect(Promise.all([title, abstract])).resolves.toEqual([
+      "title",
+      "long abstract",
+    ]);
+  });
+
   test("starts the first visible group early and serves a selection ahead of queued paragraphs", async () => {
     jest.useFakeTimers();
     const gate = deferred();

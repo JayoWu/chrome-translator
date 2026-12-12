@@ -1,5 +1,5 @@
 // Interactive translations go first. Preserve FIFO order within each group.
-const rank = { selection: 2, viewport: 1 };
+const rank = { selection: 3, article: 2, viewport: 1 };
 export const priorityRank = (priority) => rank[priority] || 0;
 
 export function insertByPriority(

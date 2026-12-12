@@ -25,6 +25,15 @@ const labels = {
   popup_expand_word: ["展开完整翻译", "Full translation", "展開完整翻譯"],
   popup_collapse_word: ["精简释义", "Quick definition", "精簡釋義"],
 
+  dictionary_Bing: ["必应", "Bing", "必應"],
+  dictionary_Youdao: ["有道", "Youdao", "有道"],
+  dictionary_try_other: ["用{name}查", "Try {name}", "用{name}查"],
+  dictionary_try_chatgpt: ["用 ChatGPT 查", "Try ChatGPT", "用 ChatGPT 查"],
+  dictionary_chatgpt_source: [
+    "ChatGPT · AI 释义",
+    "ChatGPT · AI definition",
+    "ChatGPT · AI 釋義",
+  ],
   popup_text_request_failed: [
     "请求失败（{status}）",
     "Request failed ({status})",

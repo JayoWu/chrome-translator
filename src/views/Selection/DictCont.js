@@ -1,121 +1,171 @@
-import { useState, useEffect, useLayoutEffect, useMemo } from "react";
+import { useState } from "react";
 import Stack from "@mui/material/Stack";
-import FavBtn from "./FavBtn";
+import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
-import Alert from "@mui/material/Alert";
-import CopyBtn from "./CopyBtn";
+import { apiDict } from "../../apis";
+import { OPT_TRANS_CHATGPT } from "../../config";
 import { useAsyncNow } from "../../hooks/Fetch";
-import { dictHandlers } from "./DictHandler";
 import { useI18n } from "../../hooks/I18n";
+import { BrowserTtsBtn } from "./AudioBtn";
+import CopyBtn from "./CopyBtn";
+import FavBtn from "./FavBtn";
+import { dictHandlers } from "./DictHandler";
 
-/**
- * Dictionary definition view.
- *
- * @param {Object} props
- * @param {string} props.text - Word to look up.
- * @param {Function} props.setCopyText - Callback to update the text to copy.
- * @param {Function} props.setRealWord - Callback to record the resolved headword.
- * @param {Object} props.dict - Selected dictionary handler settings.
- */
-function DictBody({ text, setCopyText, setRealWord, dict, compact }) {
-  // Start an immediate asynchronous dictionary lookup with useAsyncNow.
-  const { loading, error, data } = useAsyncNow(dict.apiFn, text);
+function lookup({ source, text, chatgptApi, toLang }) {
+  if (source !== OPT_TRANS_CHATGPT) return dictHandlers[source].apiFn(text);
 
-  // Update the headword and copy text when dictionary data arrives.
-  useEffect(() => {
-    if (!data) {
-      return;
-    }
-
-    // REVIEW: Changes to text or dict may apply stale data while the next lookup is loading.
-    // Confirm that data belongs to the current query before merging it with text.
-    const realWord = dict.reWord(data) || text;
-    const copyText = [realWord, dict.toText(data).join("\n")].join("\n");
-    setRealWord(realWord);
-    setCopyText(copyText);
-  }, [data, text, dict, setCopyText, setRealWord]);
-
-  // Build the audio and definition nodes.
-  const uiAudio = useMemo(() => dict.uiAudio(data), [data, dict]);
-  const uiTrans = useMemo(
-    () => dict.uiTrans(data, compact),
-    [data, dict, compact]
-  );
-
-  if (loading) {
-    return <CircularProgress size={16} />;
-  }
-
-  if (error) {
-    return <Alert severity="error">{error}</Alert>;
-  }
-
-  if (!data) {
-    return <Typography>Not found!</Typography>;
-  }
-
-  return (
-    <Typography component="div" className="kt-word-definition">
-      {uiAudio}
-      {uiTrans}
-    </Typography>
-  );
+  // This one-word lookup deliberately omits page context and custom glossaries.
+  return apiDict({
+    text,
+    fromLang: "en",
+    toLang,
+    docInfo: {},
+    context: "",
+    apiSetting: {
+      apiType: OPT_TRANS_CHATGPT,
+      apiSlug: chatgptApi.apiSlug,
+      model: chatgptApi.model || "gpt-5.6-luna",
+      autoProtectTechnicalTerms: false,
+      dictPrompt:
+        "Define the English word in {{to}}. Give IPA, part of speech and up to three common meanings. Use plain text, at most three short lines.",
+      dictUserPrompt: "{{text}}",
+    },
+  });
 }
 
-/**
- * Dictionary container with copy, favorite, and headword controls.
- *
- * @param {Object} props
- * @param {string} props.text - Word or text to look up.
- * @param {string} props.enDict - Dictionary service identifier, such as "bing" or "youdao".
- */
-export default function DictCont({ text, enDict, compact }) {
+function DictionaryEntry({ text, enDict, compact, chatgptApi, toLang }) {
   const i18n = useI18n();
-  const [copyText, setCopyText] = useState(text);
-  const [realWord, setRealWord] = useState(text);
-  // Resolve the selected dictionary handler.
-  const dict = dictHandlers[enDict];
+  const [query, setQuery] = useState({ source: enDict, text });
+  const { loading, error, data } = useAsyncNow(lookup, query);
+  const dict = dictHandlers[query.source];
+  const isChatGPT = query.source === OPT_TRANS_CHATGPT;
+  const alternatives = Object.keys(dictHandlers).filter(
+    (key) => key !== query.source
+  );
+  const word = data && dict ? dict.reWord(data) || text : text;
+  const differentForm = word.toLowerCase() !== text.toLowerCase();
+  const copyText = data
+    ? [word, ...(isChatGPT ? [data] : dict.toText(data))].join("\n")
+    : text;
+  const unavailable = !loading && (error || !data);
+  const dictionaryName = (key) => i18n(`dictionary_${key}`, key);
 
-  useLayoutEffect(() => {
-    setCopyText(text);
-    setRealWord(text);
-  }, [enDict, text]);
+  const otherDictionaries = alternatives.map((alternate) => (
+    <Button
+      key={alternate}
+      size="small"
+      sx={{ minWidth: 0, textTransform: "none" }}
+      onClick={() => setQuery({ source: alternate, text })}
+    >
+      {i18n("dictionary_try_other").replace(
+        "{name}",
+        dictionaryName(alternate)
+      )}
+    </Button>
+  ));
 
   return (
     <Stack spacing={1}>
-      {text && (
-        <Stack direction="row" justifyContent="space-between">
-          {/* Display the resolved headword. */}
-          <Typography variant="subtitle1" style={{ fontWeight: "bold" }}>
-            {realWord}
-          </Typography>
-          <Stack direction="row" justifyContent="space-between">
-            {/* Copy action. */}
-            <CopyBtn
-              text={copyText}
-              title={i18n("copy")}
-              copiedLabel={i18n("copy_success", "Copied")}
-            />
-            {/* Favorite word action. */}
-            <FavBtn word={realWord} title={i18n("collect")} />
-          </Stack>
+      <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Typography variant="subtitle1" style={{ fontWeight: "bold" }}>
+          {differentForm ? text : word}
+        </Typography>
+        <Stack direction="row">
+          {(unavailable || isChatGPT || differentForm) && (
+            <BrowserTtsBtn text={text} title={i18n("read_aloud")} />
+          )}
+          <CopyBtn
+            text={copyText}
+            title={i18n("copy")}
+            copiedLabel={i18n("copy_success", "Copied")}
+          />
+          <FavBtn word={word} title={i18n("collect")} />
         </Stack>
-      )}
+      </Stack>
 
       <Divider />
 
-      {/* Dictionary content. */}
-      {dict && (
-        <DictBody
-          text={text}
-          compact={compact}
-          setCopyText={setCopyText}
-          setRealWord={setRealWord}
-          dict={dict}
-        />
+      {loading ? (
+        <CircularProgress size={16} />
+      ) : unavailable ? (
+        <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.5}>
+          <Typography role="status" variant="body2" color="text.secondary">
+            {dictionaryName(query.source)}{" "}
+            {i18n(
+              error
+                ? "favorite_word_lookup_failed"
+                : "favorite_word_definition_not_found"
+            )}
+          </Typography>
+          <Button
+            size="small"
+            sx={{ minWidth: 0, textTransform: "none" }}
+            onClick={() => setQuery({ ...query })}
+          >
+            {i18n("retry")}
+          </Button>
+          {chatgptApi && !isChatGPT && (
+            <Button
+              size="small"
+              sx={{ minWidth: 0, textTransform: "none" }}
+              onClick={() =>
+                setQuery({
+                  source: OPT_TRANS_CHATGPT,
+                  text,
+                  chatgptApi,
+                  toLang,
+                })
+              }
+            >
+              {i18n("dictionary_try_chatgpt")}
+            </Button>
+          )}
+          {otherDictionaries}
+        </Stack>
+      ) : isChatGPT ? (
+        <Stack role="status">
+          <Typography variant="caption" color="primary">
+            {i18n("dictionary_chatgpt_source")}
+          </Typography>
+          <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>
+            {data}
+          </Typography>
+        </Stack>
+      ) : (
+        <Typography component="div" className="kt-word-definition">
+          {differentForm && (
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              gap={1}
+            >
+              <Typography variant="body2" color="text.secondary">
+                {dictionaryName(query.source)} · {word}
+              </Typography>
+              {otherDictionaries}
+            </Stack>
+          )}
+          {dict.uiAudio(data)}
+          {dict.uiTrans(data, compact)}
+        </Typography>
       )}
     </Stack>
+  );
+}
+
+// A manual switch applies to this lookup only. A new word starts with the
+// configured dictionary and never inherits the previous result or actions.
+export default function DictCont({ text, enDict, ...props }) {
+  if (!text || !dictHandlers[enDict]) return null;
+  return (
+    <DictionaryEntry
+      key={`${enDict}:${text}:${props.toLang || ""}`}
+      text={text}
+      enDict={enDict}
+      {...props}
+    />
   );
 }

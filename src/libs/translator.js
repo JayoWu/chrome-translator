@@ -10,6 +10,7 @@ import {
   DEFAULT_SETTING,
   // DEFAULT_MOUSEHOVER_KEY,
   OPT_STYLE_NONE,
+  OPT_TRANS_CHATGPT,
   DEFAULT_MOUSE_HOVER_BUBBLE_STYLE,
   DEFAULT_MOUSE_HOVER_HOLD_DELAY,
   OPT_HIGHLIGHT_WORDS_BEFORETRANS,
@@ -3041,6 +3042,14 @@ export class Translator {
   // 判断是否需要换行
   #shouldBreak(node) {
     if (!Translator.isElementOrFragment(node)) return false;
+    // MathJax 2 inserts an inert TeX script after the rendered inline formula.
+    // It is omitted by the serializer, but must not split the sentence.
+    if (
+      node.matches?.(
+        'script[type="math/tex"], span.MathJax_Preview, span.MathJax'
+      )
+    )
+      return false;
     if (isInNonContent(node)) return true;
 
     let matchesKeepSelector = false;
@@ -3529,7 +3538,10 @@ export class Translator {
             const { text, isComplete } = chunk;
             if (!text) return;
 
+            const isChatGPT = this.#apiSetting.apiType === OPT_TRANS_CHATGPT;
             if (isComplete) {
+              // The resolved result restores technical terms and inline HTML.
+              if (isChatGPT) return;
               pendingText = Array.isArray(text) ? text[0] : text;
               if (rafId) {
                 cancelAnimationFrame(rafId);
@@ -3538,6 +3550,17 @@ export class Translator {
               flushPendingText();
             } else {
               pendingText = text;
+              if (isChatGPT && placeholderMap.size) {
+                // Preview only text. The final render restores links, formulas
+                // and glossary markup once the translation is complete.
+                const { openRegex, closeRegex, placeholderRegex } =
+                  this.#placeholderConfig;
+                pendingText = text
+                  .replace(openRegex, "")
+                  .replace(closeRegex, "")
+                  .replace(placeholderRegex, "…")
+                  .replace(/<[^>]*$/, "");
+              }
               if (!rafId) {
                 // 开启 RAF 排队渲染
                 rafId = requestAnimationFrame(flushPendingText);
@@ -4119,12 +4142,32 @@ overflow-wrap: anywhere !important;`;
           text = output;
         }
 
+        // In ordinary prose the browser already folds source line breaks to
+        // spaces. Avoid sending one numbered placeholder per hard-wrapped line.
+        if (
+          this.#apiSetting.apiType === OPT_TRANS_CHATGPT &&
+          /[\n\t]/.test(text) &&
+          ["normal", "nowrap"].includes(
+            window.getComputedStyle(node.parentElement).whiteSpace
+          )
+        ) {
+          text = text.replace(/[ \r\n\t]+/g, " ");
+        }
         return escapeHTML(text);
       }
 
       // 元素节点
       if (node.nodeType === Node.ELEMENT_NODE) {
         if (isInNonContent(node)) return "";
+
+        if (node.matches("span.MathJax_Preview")) return "";
+        if (node.matches("span.MathJax")) {
+          // Keep dimension pairs such as 800 × 800 readable to the model.
+          const formula = node.querySelector(".math") || node;
+          const symbol = formula.textContent.trim();
+          if (/^\p{Sm}$/u.test(symbol)) return escapeHTML(symbol);
+          return pushReplace(node.outerHTML);
+        }
 
         // 收藏词高亮只影响原文显示，不应改变翻译请求的结构
         if (node.classList.contains(Translator.KISS_CLASS.highlight)) {

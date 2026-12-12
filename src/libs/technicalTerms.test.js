@@ -22,6 +22,47 @@ test("does not preserve ambiguous terms in ordinary language", () => {
   );
 });
 
+test("leaves hyphenated words and paired alternatives in abstracts translatable", () => {
+  const source =
+    "Real-Time rendering achieves state-of-the-art results for real-time novel-view synthesis with optimization/density control.";
+  const result = protectTechnicalTerms(source);
+
+  expect(result.text).toBe(source);
+  expect(result.terms).toEqual([]);
+});
+
+test("preserves paragraph placeholders without wrapping their numbers again", () => {
+  const source = "Text{1} with {{2}}, [3], 30 fps and 1080p output.";
+  const result = protectTechnicalTerms(source);
+  expect(result.terms).toEqual(["1080p"]);
+  expect(result.restore(result.text)).toBe(source);
+});
+
+test("keeps numbered page tags intact while protecting terms in their text", () => {
+  const source = "<i1>Text</i1> <a22>CUDA</a22> and i1";
+  const result = protectTechnicalTerms(source);
+  expect(result.text).toBe("<i1>Text</i1> <a22>{{KTT0}}</a22> and {{KTT1}}");
+  expect(result.terms).toEqual(["CUDA", "i1"]);
+  expect(result.restore(result.text)).toBe(source);
+});
+
+test("still protects technical names, paths, flags and inline code", () => {
+  const source =
+    "Run GPT-5.6 with CUDA-enabled tooling in /usr/local/bin or ./src/tools using src/my-file.js, --dry-run and `git-lfs`.";
+  const result = protectTechnicalTerms(source);
+
+  expect(result.terms).toEqual([
+    "GPT-5.6",
+    "CUDA-enabled",
+    "usr/local/bin",
+    "src/tools",
+    "src/my-file.js",
+    "dry-run",
+    "git-lfs",
+  ]);
+  expect(result.restore(result.text)).toBe(source);
+});
+
 test("protects technical names and identifier shapes without a manual list", () => {
   const protectedValue = protectTechnicalTerms(
     "Train 3DGS with PyTorch on GPU and call useEffect from api_client.v2."

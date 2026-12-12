@@ -134,7 +134,9 @@ function getPromptCacheFields(apiSetting = {}, promptScope, glossary = {}) {
 
   fields.push(apiSetting.tone || "", apiSetting.aiTerms || "");
   if (apiSetting.apiType === OPT_TRANS_CHATGPT) {
-    fields.push(String(apiSetting.autoProtectTechnicalTerms !== false));
+    fields.push(
+      apiSetting.autoProtectTechnicalTerms !== false ? "terms-v2" : "false"
+    );
   }
   const glossaryEntries = Object.entries(glossary || {}).sort();
   if (glossaryEntries.length) {
@@ -265,6 +267,24 @@ export const apiGoogleLangdetect = async (text) => {
   return "";
 };
 
+// The extension message bridge may preserve only the fetch error's message.
+// Retry a connection failure once, never an HTTP rejection or an empty entry.
+async function fetchDictionary(request) {
+  try {
+    return await request(false);
+  } catch (error) {
+    if (
+      error?.name !== "TimeoutError" &&
+      !/^(?:Failed to fetch|NetworkError|Load failed|signal timed out|The operation timed out|GM request timeout)/i.test(
+        error?.message
+      )
+    ) {
+      throw error;
+    }
+    return request(true);
+  }
+}
+
 /**
  * 微软 Edge 在线词典检索（Bing 词典 HTML 爬取解析）。
  * 支持对划词选中的单词进行拼音、音标（英/美）、词意、时态及双语例句等多维度的解析。
@@ -281,13 +301,16 @@ export const apiMicrosoftDict = async (text) => {
     return cache;
   }
 
-  const host = "https://www.bing.com";
-  const url = `${host}/dict/search?q=${text}&FORM=BDVSP6&cc=cn`;
-  const str = await fetchData(
-    url,
-    { credentials: "include" }, // 携带 credentials 以免遭到网站人机拦截限制
-    { useCache: false }
-  );
+  const { host, str } = await fetchDictionary(async (retry) => {
+    const host = retry ? "https://cn.bing.com" : "https://www.bing.com";
+    const url = `${host}/dict/search?q=${encodeURIComponent(text)}&FORM=BDVSP6&cc=cn`;
+    const str = await fetchData(
+      url,
+      { credentials: retry ? "omit" : "include" },
+      { expect: "text", httpTimeout: 5 }
+    );
+    return { host, str };
+  });
   if (!str) {
     return null;
   }
@@ -506,9 +529,11 @@ export const apiYoudaoDict = async (text) => {
     method: "POST",
     body,
   };
-  const res = await fetchData(input, init, { useCache: true });
+  const res = await fetchDictionary(() =>
+    fetchData(input, init, { useCache: true, httpTimeout: 5 })
+  );
 
-  if (res) {
+  if (res?.ec?.word) {
     await putHttpCachePolyfill(input, init, res);
     return res;
   }
@@ -736,12 +761,15 @@ export const apiTranslate = async ({
   // Apply the latency and privacy contract at runtime as well as in defaults,
   // so settings saved by the first ChatGPT build are upgraded immediately.
   if (apiSetting.apiType === OPT_TRANS_CHATGPT) {
+    // Let a long paragraph start streaming without waiting for the model
+    // to finish a batch of navigation labels first.
+    if (priority === "viewport" && text.length >= 320) priority = "article";
     apiSetting = {
       ...apiSetting,
       model: apiSetting.model || "gpt-5.6-luna",
       useBatchFetch: true,
       useStream: true,
-      streamRenderMode: "segment",
+      streamRenderMode: priority === "article" ? "realtime" : "segment",
       useContext: false,
       contextSize: 0,
       batchInterval: Math.min(Number(apiSetting.batchInterval) || 80, 80),
@@ -762,11 +790,23 @@ export const apiTranslate = async ({
   const requestText = technicalTermProtection.text;
   const restoreTechnicalTerms = technicalTermProtection.restore;
   const protectedStreamHandler = onStreamChunk
-    ? (chunk) =>
+    ? (chunk) => {
+        let value = chunk?.text;
+        if (
+          priority === "article" &&
+          chunk?.isComplete === false &&
+          typeof value === "string"
+        ) {
+          // Hold back partial {{KTT...}} tokens until the term can be restored.
+          value = value.replace(/\{\{?\s*[KTX\d\s]*\}?$/, "");
+        }
         onStreamChunk({
           ...chunk,
-          text: restoreTechnicalTerms(chunk?.text),
-        })
+          text: Array.isArray(value)
+            ? [restoreTechnicalTerms(value[0]), ...value.slice(1)]
+            : restoreTechnicalTerms(value),
+        });
+      }
     : undefined;
 
   const { apiType, apiSlug, useBatchFetch } = apiSetting;

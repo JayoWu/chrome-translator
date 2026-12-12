@@ -19,6 +19,7 @@ import {
   OPT_SUG_ALL,
   OPT_LANGS_MAP,
   OPT_DICT_MAP,
+  OPT_TRANS_CHATGPT,
   OPT_SUG_MAP,
   API_SPE_TYPES,
   PROMPT_CATEGORY_DICTIONARY,
@@ -1089,7 +1090,16 @@ export default function TranForm({
           ) : (
             <>
               {isWord && OPT_DICT_MAP.has(enDict) && (
-                <DictCont text={text} enDict={enDict} compact={compactWord} />
+                <DictCont
+                  text={text}
+                  enDict={enDict}
+                  compact={compactWord}
+                  chatgptApi={transApis.find(
+                    (api) =>
+                      api.apiType === OPT_TRANS_CHATGPT && !api.isDisabled
+                  )}
+                  toLang={realToLang}
+                />
               )}
               {isSingleChineseChar(text) && <Zdic text={text} />}
             </>

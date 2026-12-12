@@ -19,6 +19,7 @@ const {
   EVENT_FAVORITE_WORD_CHANGE,
   OPT_DICT_BING,
   OPT_DICT_YOUDAO,
+  OPT_TRANS_CHATGPT,
 } = require("../config");
 const {
   OPT_HIGHLIGHT_WORDS_AFTERTRANS,
@@ -1702,6 +1703,71 @@ describe("Translator rule styles", () => {
 
     expect(apiTranslate).toHaveBeenCalledTimes(1);
     expect(apiTranslate.mock.calls[0][0].text).toBe("1. Overall Structure");
+  });
+
+  test("streams prose across inline MathJax and restores the final link", async () => {
+    document.body.innerHTML =
+      '<main id="root"><p>Render at 800<span class="MathJax_Preview"></span><span class="MathJax"><span class="math">×</span></span><script type="math/tex">\\times</script>800. See <a href="/demo" style="display:inline">demo</a>.</p></main>';
+    let finish;
+    apiTranslate.mockImplementation(
+      ({ onStreamChunk }) =>
+        new Promise((resolve) => {
+          finish = resolve;
+          onStreamChunk({
+            text: "以 800×800 渲染。参见 <i1>演示</i",
+            isComplete: false,
+          });
+        })
+    );
+    createTranslator(
+      { apiSlug: OPT_TRANS_CHATGPT, hasRichText: "true" },
+      {
+        transApis: [
+          {
+            ...createApiSetting(OPT_TRANS_CHATGPT),
+            apiType: OPT_TRANS_CHATGPT,
+            placetag: "i",
+            placetagFormat: "compact",
+            useStream: true,
+            streamRenderMode: "segment",
+          },
+        ],
+      }
+    );
+    await flushAsync();
+    await flushAsync();
+    expect(apiTranslate.mock.calls.map(([args]) => args.text)).toEqual([
+      "Render at 800×800. See <i1>demo</i1>.",
+    ]);
+    const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
+    expect(inner.textContent).toBe("以 800×800 渲染。参见 演示");
+    finish({ trText: "以 800×800 渲染。参见 <i1>演示</i1>。", isSame: false });
+    await flushAsync();
+    expect(inner.querySelector("a").getAttribute("href")).toBe("/demo");
+    expect(inner.textContent).toBe("以 800×800 渲染。参见 演示。");
+  });
+
+  test("folds soft line breaks for ChatGPT while preserving preformatted whitespace", async () => {
+    document.body.innerHTML =
+      '<main id="root"><p style="white-space: normal">First line\n  second line</p><p style="white-space: pre-wrap">Third line\nFourth line</p></main>';
+    createTranslator(
+      { apiSlug: OPT_TRANS_CHATGPT },
+      {
+        transApis: [
+          {
+            ...createApiSetting(OPT_TRANS_CHATGPT),
+            apiType: OPT_TRANS_CHATGPT,
+            useStream: true,
+            streamRenderMode: "segment",
+          },
+        ],
+      }
+    );
+    await flushAsync();
+    expect(apiTranslate.mock.calls.map(([args]) => args.text)).toEqual([
+      "First line second line",
+      "Third line{1}Fourth line",
+    ]);
   });
 
   test("protects and restores internal newlines and tabs", async () => {
