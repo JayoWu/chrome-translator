@@ -2422,7 +2422,7 @@ describe("Translator rule styles", () => {
     expect(apiTranslate).not.toHaveBeenCalled();
   });
 
-  test("does not query shadow roots inside KISS translator elements when scanAll is enabled", async () => {
+  test("does not query shadow roots inside Chrome Translator elements when scanAll is enabled", async () => {
     document.body.innerHTML = `
       <main id="root">
         <div id="page-host">Page content</div>

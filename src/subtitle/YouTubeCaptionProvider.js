@@ -447,7 +447,7 @@ export class YouTubeCaptionProvider {
       const vtt = buildBilingualVtt(this.#subtitles);
       downloadBlobFile(
         vtt,
-        `kiss-subtitles-${this.#videoId}_${Date.now()}.vtt`
+        `chrome-translator-subtitles-${this.#videoId}_${Date.now()}.vtt`
       );
     } catch (error) {
       logger.info("Youtube Provider: download subtitles:", error);

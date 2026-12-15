@@ -1,18 +1,5 @@
 import { homepageContent, languageOptions } from "./content";
 
-const expectedStoreLocales = {
-  en: { chromium: "en", firefox: "en-US" },
-  zh_CN: { chromium: "zh-CN", firefox: "zh-CN" },
-  zh_TW: { chromium: "zh-TW", firefox: "zh-TW" },
-  ja: { chromium: "ja", firefox: "ja" },
-  ko: { chromium: "ko", firefox: "ko" },
-  fr: { chromium: "fr", firefox: "fr" },
-  de: { chromium: "de", firefox: "de" },
-  es: { chromium: "es", firefox: "es" },
-  vi: { chromium: "vi", firefox: "vi" },
-  ru: { chromium: "ru", firefox: "ru" },
-};
-
 const expectedOpenOptions = {
   en: "Open Script Settings",
   zh_CN: "打开脚本设置",
@@ -29,7 +16,7 @@ const expectedOpenOptions = {
 describe("homepage content", () => {
   test("provides complete content for every homepage language", () => {
     expect(languageOptions.map(({ value }) => value)).toEqual(
-      Object.keys(expectedStoreLocales)
+      Object.keys(expectedOpenOptions)
     );
 
     languageOptions.forEach(({ value }) => {
@@ -51,29 +38,24 @@ describe("homepage content", () => {
     });
   });
 
-  test("uses localized browser store links", () => {
-    Object.entries(expectedStoreLocales).forEach(
-      ([language, { chromium, firefox }]) => {
-        const [chrome, edge, firefoxInstall] =
-          homepageContent[language].installs;
-
-        expect(chrome.href).toContain(`?hl=${chromium}`);
-        expect(edge.href).toContain(`?hl=${chromium}`);
-        expect(firefoxInstall.href).toContain(
-          `addons.mozilla.org/${firefox}/firefox/`
+  test("extension downloads target this project in every language", () => {
+    for (const { value } of languageOptions) {
+      for (const item of homepageContent[value].installs.slice(0, 4)) {
+        expect(item.href).toBe(
+          "https://github.com/JayoWu/chrome-translator/releases"
         );
       }
-    );
+    }
   });
 
-  test("keeps non-store download targets unchanged", () => {
+  test("uses consistent userscript download targets", () => {
     const englishTargets = homepageContent.en.installs
-      .slice(3)
+      .slice(4)
       .map(({ href }) => href);
 
     languageOptions.forEach(({ value }) => {
       expect(
-        homepageContent[value].installs.slice(3).map(({ href }) => href)
+        homepageContent[value].installs.slice(4).map(({ href }) => href)
       ).toEqual(englishTargets);
     });
   });

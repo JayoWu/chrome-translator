@@ -92,13 +92,13 @@ try {
 
   const manifest = {
     name: "com.kiss_translator.chatgpt",
-    description: "KISS Translator local ChatGPT plan integration",
+    description: "Chrome Translator local ChatGPT plan integration",
     path: launcher,
     type: "stdio",
     allowed_origins: [origin],
   };
   writePrivateFile(join(manifestDirectory, "com.kiss_translator.chatgpt.json"), JSON.stringify(manifest, null, 2) + "\n");
-  console.log(`Installed for this ${browser === "edge" ? "Edge" : "Chrome"} extension only. Open KISS Translator settings and select ChatGPT.`);
+  console.log(`Installed for this ${browser === "edge" ? "Edge" : "Chrome"} extension only. Open Chrome Translator settings and select ChatGPT.`);
   console.log(`Node.js: ${process.execPath}`);
   console.log("If you move or remove this Node.js installation, run this installer again.");
 } catch (error) {

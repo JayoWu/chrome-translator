@@ -1,10 +1,10 @@
-# KISS Translator
+# Chrome Translator
 
-[中文](README.md) | [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+[中文](README.md) | [English](README.en.md)
 
-A bilingual browser translation extension for Windows and macOS, with ChatGPT plan integration, technical term protection, text-to-speech, and YouTube subtitle translation.
+A browser extension for reading webpages and PDFs side by side in two languages on Windows and macOS. It supports ChatGPT plan translation, technical term protection, text-to-speech, and YouTube subtitles.
 
-Developed and maintained by [FeiNiao (@1523369326)](https://github.com/1523369326) · [Source code](https://github.com/1523369326/chrome-translator) · [Issues](https://github.com/1523369326/chrome-translator/issues)
+Developed and maintained by [FeiNiao (@JayoWu)](https://github.com/JayoWu) · [Source code](https://github.com/JayoWu/chrome-translator) · [Issues](https://github.com/JayoWu/chrome-translator/issues)
 
 This project is developed on top of [fishjar/kiss-translator](https://github.com/fishjar/kiss-translator).
 
@@ -16,6 +16,16 @@ This project is developed on top of [fishjar/kiss-translator](https://github.com
 - Input-box translation, hover translation, and customizable YouTube subtitles.
 - Microsoft, Google, DeepL, OpenAI-compatible APIs, and other providers, with batching and streaming.
 - A visual website rule editor and configuration sync through WebDAV, Gist, or a self-hosted Worker.
+
+## Reading PDFs
+
+Open a PDF in Chrome and choose the PDF action in the extension. You can also drop a local file into the reader or paste a direct PDF URL. If the site requires login, download the file first.
+
+The original and translation scroll together. Choose a provider and target language, then translate the current page or the whole document. The reader prioritizes the page in view. Untranslated areas keep the original text. Click translated text for a larger bilingual view.
+
+The bundled [PDF.js](three_party/pdfjs/README.md) parses files locally. Translation sends the selected text to your provider without the PDF file or conversation history. The reader preserves terms such as `3DGS` and `token` and keeps figures, author names and equations in place where possible. Export completed translations as bilingual text or print a reflowed copy before closing the reader.
+
+Text PDFs up to 100 MB are supported. Run OCR on scans and unlock encrypted documents first. Complex columns, tables and inline formulas may need checking against the original.
 
 ## Windows and macOS support
 
@@ -35,7 +45,7 @@ Build targets for Firefox, Thunderbird, Safari, and web/userscript variants rema
 Use **Node.js 24** and **pnpm 9.14.4**, matching this repository's CI.
 
 ```sh
-git clone https://github.com/1523369326/chrome-translator.git
+git clone https://github.com/JayoWu/chrome-translator.git
 cd chrome-translator
 pnpm install --frozen-lockfile
 pnpm build:chrome
@@ -82,12 +92,27 @@ To use ChatGPT on new sites, open **Settings → Web translation → Global rule
 - Selection, input-box, and subtitle translation have separate provider settings.
 - Only one browser or profile can use the plan helper at a time for the same OS user.
 
+## Project layout
+
+| Directory | Contents |
+| --- | --- |
+| [src/](src/) | Extension source, including the [PDF reader](src/pdf/), [providers](src/apis/), [UI](src/views/) and [build scripts](src/scripts/) |
+| [public/](public/) | Extension manifests, icons and locale files |
+| [native/chatgpt/](native/chatgpt/) | ChatGPT helper and installers |
+| [three_party/pdfjs/](three_party/pdfjs/) | Bundled PDF.js runtime and license |
+| [testdata/](testdata/) | Subtitle test fixtures |
+| [docs/](docs/) | Setup guides, API examples, benchmarks and maintenance notes |
+| `build/chrome/` | Local Chrome build. Reload the extension after rebuilding. |
+
 ## Documentation and feedback
 
 - [ChatGPT plan integration and Windows/macOS helper](docs/CHATGPT-PLAN.md)
-- [Custom API examples](custom-api_v2.md)
+- [Performance review](docs/performance/CHATGPT-PERFORMANCE.md) · [ChatGPT plan benchmarks](docs/performance/CHROME-BENCHMARK.md) · [OpenAI API benchmarks](docs/performance/OPENAI-API-BENCHMARK.md)
+- [Settings storage and synchronization](docs/storage-consistency.md)
+- [Custom API examples](docs/custom-api.md)
+- [Version management](docs/versioning.md)
 - [Changelog](CHANGELOG.md)
-- [Report a problem or suggest a change](https://github.com/1523369326/chrome-translator/issues)
+- [Report a problem or suggest a change](https://github.com/JayoWu/chrome-translator/issues)
 
 ## License
 

@@ -3,12 +3,11 @@
  * @description 定义应用的基本信息与全局 UI 常量，例如 DOM 注入元素的 ID、版本解析以及主题名称。
  */
 
-// 统一格式化应用名称，将空格替换为 "-"
-export const APP_NAME = process.env.REACT_APP_NAME.trim()
-  .split(/\s+/)
-  .join("-");
-export const APP_LCNAME = APP_NAME.toLowerCase(); // 应用名称小写，用于 ID 命名前缀等
-export const APP_UPNAME = APP_NAME.toUpperCase(); // 应用名称大写
+// The display name can change without orphaning settings, WebDAV paths or existing CSS rules.
+export const APP_NAME = process.env.REACT_APP_NAME;
+export const APP_NAMESPACE = "KISS-Translator";
+export const APP_LCNAME = APP_NAMESPACE.toLowerCase();
+export const APP_UPNAME = APP_NAMESPACE.toUpperCase();
 
 // 注入到网页 DOM 中的特定元素 ID，通过小写应用名防冲突
 export const APP_CONSTS = {

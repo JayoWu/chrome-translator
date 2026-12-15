@@ -86,7 +86,7 @@ import {
 import { decryptSyncValue, encryptSyncValue } from "./syncCrypto";
 import { createClient, getPatcher } from "webdav";
 
-const SYNC_DESCRIPTION = "kiss translator sync files";
+const SYNC_DESCRIPTION = "Chrome Translator sync files";
 const SYNC_KEY = "github-token";
 const SYNC_ENCRYPT_KEY = "sync-encrypt-passphrase";
 const RECOVERY_OLD_ENCRYPT_KEY = "recovery-old-passphrase";
@@ -272,57 +272,60 @@ describe("GitHub Gist sync", () => {
     expect(encryptSyncValue).not.toHaveBeenCalled();
   });
 
-  test("reuses the newest existing fixed-description gist when syncUrl is empty", async () => {
-    getSyncWithDefault.mockResolvedValue({
-      syncType: "GitHub Gist",
-      syncUrl: "",
-      syncKey: SYNC_KEY,
-      syncEncryptKey: SYNC_ENCRYPT_KEY,
-      syncMeta: {
-        [SETTING_KEY]: {
-          updateAt: 100,
-          syncAt: 1,
+  test.each([SYNC_DESCRIPTION, "kiss translator sync files"])(
+    "reuses the newest existing %s gist when syncUrl is empty",
+    async (description) => {
+      getSyncWithDefault.mockResolvedValue({
+        syncType: "GitHub Gist",
+        syncUrl: "",
+        syncKey: SYNC_KEY,
+        syncEncryptKey: SYNC_ENCRYPT_KEY,
+        syncMeta: {
+          [SETTING_KEY]: {
+            updateAt: 100,
+            syncAt: 1,
+          },
         },
-      },
-    });
-    apiListGists.mockResolvedValue([
-      {
-        id: "legacy-timestamped",
-        description: `${SYNC_DESCRIPTION}-1780891711256`,
-        updated_at: "2026-06-08T01:00:00Z",
-      },
-      {
-        id: "fixed-old",
-        description: SYNC_DESCRIPTION,
-        updated_at: "2026-06-08T02:00:00Z",
-      },
-      {
-        id: "fixed-new",
-        description: SYNC_DESCRIPTION,
-        updated_at: "2026-06-08T03:00:00Z",
-      },
-    ]);
-    apiGetGist.mockResolvedValue({
-      files: {
-        [SETTING_KEY]: {
-          content: gistFileContent({ remote: true }, 200),
+      });
+      apiListGists.mockResolvedValue([
+        {
+          id: "legacy-timestamped",
+          description: `${description}-1780891711256`,
+          updated_at: "2026-06-08T01:00:00Z",
         },
-      },
-    });
+        {
+          id: "fixed-old",
+          description,
+          updated_at: "2026-06-08T02:00:00Z",
+        },
+        {
+          id: "fixed-new",
+          description,
+          updated_at: "2026-06-08T03:00:00Z",
+        },
+      ]);
+      apiGetGist.mockResolvedValue({
+        files: {
+          [SETTING_KEY]: {
+            content: gistFileContent({ remote: true }, 200),
+          },
+        },
+      });
 
-    const result = await syncData(SETTING_KEY, { local: true });
+      const result = await syncData(SETTING_KEY, { local: true });
 
-    expect(apiCreateGist).not.toHaveBeenCalled();
-    expect(apiGetGist).toHaveBeenCalledWith("fixed-new", SYNC_KEY);
-    expect(putSync).toHaveBeenCalledWith(
-      { syncUrl: "fixed-new" },
-      {
-        preserveDestination: true,
-        expectedDestinationRevision: 0,
-      }
-    );
-    expect(result).toEqual({ value: { remote: true }, isNew: true });
-  });
+      expect(apiCreateGist).not.toHaveBeenCalled();
+      expect(apiGetGist).toHaveBeenCalledWith("fixed-new", SYNC_KEY);
+      expect(putSync).toHaveBeenCalledWith(
+        { syncUrl: "fixed-new" },
+        {
+          preserveDestination: true,
+          expectedDestinationRevision: 0,
+        }
+      );
+      expect(result).toEqual({ value: { remote: true }, isNew: true });
+    }
+  );
 
   test("creates one fixed-description gist when syncUrl is empty and none exists", async () => {
     getSyncWithDefault.mockResolvedValue({

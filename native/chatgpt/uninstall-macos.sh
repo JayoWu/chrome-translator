@@ -19,4 +19,4 @@ fi
 manifest_path="$HOME/Library/Application Support/$browser_directory/NativeMessagingHosts/com.kiss_translator.chatgpt.json"
 rm -f -- "$manifest_path"
 echo "$browser_name registration removed. Helper files and credentials remain."
-echo "To remove saved credentials, use logout in KISS Translator before uninstalling."
+echo "To remove saved credentials, use logout in Chrome Translator before uninstalling."

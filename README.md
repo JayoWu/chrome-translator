@@ -1,10 +1,10 @@
-# KISS Translator
+# Chrome Translator
 
-[中文](README.md) | [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+[中文](README.md) | [English](README.en.md)
 
-面向 Windows 和 macOS 的双语网页翻译扩展，支持 ChatGPT 会员翻译、技术术语保护、划词朗读和 YouTube 字幕翻译。
+面向 Windows 和 macOS 的浏览器扩展，支持网页与 PDF 双语对照、ChatGPT 会员翻译、技术术语保护、划词朗读和 YouTube 字幕翻译。
 
-开发与维护：[FeiNiao（@1523369326）](https://github.com/JayoWu) · [项目仓库](https://github.com/JayoWu/chrome-translator) · [问题反馈](https://github.com/JayoWu/chrome-translator/issues)
+开发与维护：[FeiNiao（@JayoWu）](https://github.com/JayoWu) · [项目仓库](https://github.com/JayoWu/chrome-translator) · [问题反馈](https://github.com/JayoWu/chrome-translator/issues)
 
 本项目基于 [fishjar/kiss-translator](https://github.com/fishjar/kiss-translator) 开发。
 
@@ -100,11 +100,25 @@ macOS 安装器会固定当前 Node 的绝对路径，兼容 Homebrew 和 nvm；
 - 划词、输入框和字幕翻译有各自的接口设置，可按场景调整。
 - 同一系统用户下，多个浏览器或配置文件不能同时占用会员助手；切换前需关闭另一实例。
 
+## 目录结构
+
+| 目录 | 内容 |
+| --- | --- |
+| [src/](src/) | 扩展源码，包括 [PDF 阅读器](src/pdf/)、[翻译接口](src/apis/)、[界面](src/views/) 和[构建脚本](src/scripts/) |
+| [public/](public/) | 扩展清单、图标和多语言资源 |
+| [native/chatgpt/](native/chatgpt/) | ChatGPT 本机助手和安装脚本 |
+| [three_party/pdfjs/](three_party/pdfjs/) | 本地 PDF.js 运行文件和许可证 |
+| [testdata/](testdata/) | 字幕测试样本 |
+| [docs/](docs/) | 安装说明、接口示例、性能测试与维护文档 |
+| `build/chrome/` | 本地构建生成的 Chrome 插件，重新编译后在扩展管理页刷新即可 |
+
 ## 文档与反馈
 
 - [ChatGPT 会员翻译与 Windows／macOS 本机助手](docs/CHATGPT-PLAN.md)
-- [OpenAI API Key 与沉浸式翻译实测](docs/OPENAI-API-BENCHMARK.md)
-- [自定义 API 示例](custom-api_v2.md)
+- [翻译性能分析](docs/performance/CHATGPT-PERFORMANCE.md) · [会员翻译实测](docs/performance/CHROME-BENCHMARK.md) · [OpenAI API Key 实测](docs/performance/OPENAI-API-BENCHMARK.md)
+- [设置存储与同步](docs/storage-consistency.md)
+- [自定义 API 示例](docs/custom-api.md)
+- [版本管理](docs/versioning.md)
 - [版本记录](CHANGELOG.md)
 - [提交问题或建议](https://github.com/JayoWu/chrome-translator/issues)
 

@@ -2195,10 +2195,7 @@ export default function Apis() {
           {i18n("about_api_3")}
           <br />
           {i18n("about_api_4")}
-          <Link
-            href="https://github.com/1523369326/chrome-translator/blob/main/custom-api_v2.md"
-            target="_blank"
-          >
+          <Link href="./custom-api.txt" target="_blank" rel="noreferrer">
             {i18n("goto_custom_api_example")}
           </Link>
         </Alert>

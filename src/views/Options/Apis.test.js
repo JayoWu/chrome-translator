@@ -2462,6 +2462,7 @@ describe("Apis unknown model thinking warning", () => {
     expect(infoAlert.textContent).toContain("about_api_3");
     expect(infoAlert.textContent).toContain("about_api_4");
     expect(infoAlert.textContent).toContain("goto_custom_api_example");
+    expect(infoAlert.querySelector('a[href="./custom-api.txt"]')).not.toBeNull();
 
     view.unmount();
   });

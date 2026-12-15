@@ -638,7 +638,7 @@ export class YouTubeSubtitleList {
 
       downloadBlobFile(
         vttContent,
-        `kiss-subtitles-${videoId}_${Date.now()}.vtt`
+        `chrome-translator-subtitles-${videoId}_${Date.now()}.vtt`
       );
     } catch (error) {
       logger.error("Youtube Provider: download subtitles error:", error);
@@ -660,7 +660,7 @@ export class YouTubeSubtitleList {
 
       downloadBlobFile(
         vttContent,
-        `kiss-subtitles-translation-${videoId}_${Date.now()}.vtt`
+        `chrome-translator-subtitles-translation-${videoId}_${Date.now()}.vtt`
       );
     } catch (error) {
       logger.error(
@@ -682,7 +682,7 @@ export class YouTubeSubtitleList {
 
       downloadBlobFile(
         jsonContent,
-        `kiss-subtitles-raw-${videoId}_${Date.now()}.json`
+        `chrome-translator-subtitles-raw-${videoId}_${Date.now()}.json`
       );
     } catch (error) {
       logger.error("Youtube Provider: download raw subtitles error:", error);

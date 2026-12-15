@@ -117,7 +117,7 @@ test(
         const manifest = JSON.parse(await readFile(manifestPath(), "utf8"));
         assert.deepEqual(manifest, {
           name: "com.kiss_translator.chatgpt",
-          description: "KISS Translator local ChatGPT plan integration",
+          description: "Chrome Translator local ChatGPT plan integration",
           path: launcher,
           type: "stdio",
           allowed_origins: [origin],

@@ -93,7 +93,7 @@ export const RU_I18N = {
   subtitle_playground_ai_stats: `ИИ: протокол {protocol}, блоков {chunks}, запросов {requests}, повторов {retries}, запасных реплик {fallbacks}, некорректных ответов {invalid}`,
 
   // --- 通用 ---
-  app_name: `KISS Translator`,
+  app_name: process.env.REACT_APP_NAME,
   translate: `Перевести`,
   translate_alt: `Перевести`,
   basic_setting: `Основные настройки`,
@@ -556,7 +556,7 @@ export const RU_I18N = {
   try_get_subtitle_data: `Получаем данные субтитров, подождите...`,
   subtitle_data_processing: `Обработка данных субтитров...`,
   starting_to_process_subtitle: `Начинаем обработку данных субтитров...`,
-  subtitle_data_is_ready: `Данные субтитров готовы, нажмите кнопку KT для загрузки`,
+  subtitle_data_is_ready: `Данные субтитров готовы, нажмите кнопку CT для загрузки`,
   starting_reprocess_events: `Повторная обработка данных субтитров...`,
   waitting_for_subtitle: `Дождитесь данных субтитров.`,
   ai_processing_pls_wait: `Идёт обработка через ИИ, подождите...`,

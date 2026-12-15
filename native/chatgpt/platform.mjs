@@ -14,7 +14,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, win32 } from "node:path";
+import { join, posix, win32 } from "node:path";
 
 const APP = "KissTranslatorChatGPT";
 const SERVICE = "com.kiss-translator.chatgpt";
@@ -34,7 +34,7 @@ export function getDataDir(
 ) {
   supported(platform);
   return platform === "darwin"
-    ? join(home, "Library", "Application Support", APP)
+    ? posix.join(home, "Library", "Application Support", APP)
     : win32.join(env.LOCALAPPDATA || win32.join(home, "AppData", "Local"), APP);
 }
 

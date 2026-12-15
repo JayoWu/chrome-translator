@@ -326,7 +326,7 @@ export default function Settings() {
           <DownloadButton
             handleData={() => JSON.stringify(setting, null, 2)}
             text={i18n("export")}
-            fileName={`kiss-setting_v2_${Date.now()}.json`}
+            fileName={`chrome-translator-setting_v2_${Date.now()}.json`}
           />
         </Stack>
 

@@ -173,7 +173,7 @@ async function login() {
       return;
     }
     res.end(
-      "Authorization received. Return to KISS Translator to check the result."
+      "Authorization received. Return to Chrome Translator to check the result."
     );
     finish(url.searchParams);
   });
@@ -196,7 +196,7 @@ async function login() {
   });
   // Reauthorization can use the issued client ID without a token hint. Keep
   // saved ID tokens out of the system browser launcher's command-line arguments.
-  if (!previous?.client_id) params.set("agent_name_hint", "KISS Translator");
+  if (!previous?.client_id) params.set("agent_name_hint", "Chrome Translator");
   let timer;
   try {
     const url = `${AUTH}/api/accounts/authorize?${params}`;

@@ -21,15 +21,15 @@ test("shows this fork's maintainer and local attribution without fetching an ups
   global.fetch = jest.fn();
   try {
     act(() => root.render(<About />));
-    expect(container.textContent).toContain("FeiNiao (@1523369326)");
+    expect(container.textContent).toContain("FeiNiao (@JayoWu)");
     expect(container.textContent).toContain("Windows / macOS");
     expect(
       Array.from(container.querySelectorAll("a"), (link) => link.href)
     ).toEqual([
-      "https://github.com/1523369326",
-      "https://github.com/1523369326/chrome-translator/releases",
-      "https://github.com/1523369326/chrome-translator",
-      "https://github.com/1523369326/chrome-translator/issues",
+      "https://github.com/JayoWu",
+      "https://github.com/JayoWu/chrome-translator/releases",
+      "https://github.com/JayoWu/chrome-translator",
+      "https://github.com/JayoWu/chrome-translator/issues",
     ]);
     expect(container.textContent).not.toContain("fishjar/kiss-translator");
 

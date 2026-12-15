@@ -83,7 +83,7 @@ describe("Popup Header project menu", () => {
     });
 
     expect(container.querySelector(".kt-popup-brand-button").title).toBe(
-      `${process.env.REACT_APP_NAME || "KISS Translator"} v${process.env.REACT_APP_VERSION}`
+      `${process.env.REACT_APP_NAME || "Chrome Translator"} v${process.env.REACT_APP_VERSION}`
     );
     act(() => container.querySelector('[aria-label="popup_feedback"]').click());
     act(() => document.body.querySelector('[role="menuitem"]').click());

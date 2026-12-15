@@ -63,7 +63,7 @@ function LogoMark({ tokens }) {
     <Box
       component="img"
       src="images/logo192.png"
-      alt="KISS Translator"
+      alt={process.env.REACT_APP_NAME}
       sx={{
         width: { xs: 34, sm: 38 },
         height: { xs: 34, sm: 38 },
@@ -101,7 +101,7 @@ function Header({
         <LogoMark tokens={tokens} />
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="h6" sx={{ fontWeight: 760, lineHeight: 1 }}>
-            KISS Translator
+            {process.env.REACT_APP_NAME}
           </Typography>
           <Typography
             variant="caption"

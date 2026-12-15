@@ -99,7 +99,7 @@ const userscriptWebpack = (config, env) => {
 // @namespace     ${process.env.REACT_APP_HOMEPAGE}
 // @version       ${process.env.REACT_APP_VERSION}
 // @description   A simple bilingual translation extension & Greasemonkey script (一个简约的双语对照翻译扩展 & 油猴脚本)
-// @author        FeiNiao (https://github.com/1523369326)
+// @author        FeiNiao (https://github.com/JayoWu)
 // @homepageURL   ${process.env.REACT_APP_HOMEPAGE}
 // @license       GPL-3.0
 // @match         *://*/*
@@ -143,7 +143,6 @@ const userscriptWebpack = (config, env) => {
 // @connect       github.com
 // @connect       api.github.com
 // @connect       githubusercontent.com
-// @connect       kiss-translator.rayjar.com
 // @connect       ghproxy.com
 // @connect       dav.jianguoyun.com
 // @connect       fanyi.baidu.com
@@ -185,7 +184,7 @@ const userscriptWebpack = (config, env) => {
   config.entry = {
     main: paths.appIndexJs,
     options: paths.appSrc + "/options.js",
-    "kiss-translator.user": paths.appSrc + "/userscript.js",
+    "chrome-translator.user": paths.appSrc + "/userscript.js",
   };
 
   config.output.filename = "[name].js";
@@ -233,7 +232,7 @@ const userscriptWebpack = (config, env) => {
     //   banner,
     //   raw: true,
     //   entryOnly: true,
-    //   include: "kiss-translator.user",
+    //   include: "chrome-translator.user",
     // })
   );
 
@@ -302,18 +301,19 @@ module.exports = {
     const onAfterSetupMiddleware = config.onAfterSetupMiddleware;
     const setupMiddlewares = config.setupMiddlewares;
 
-    if (onBeforeSetupMiddleware || onAfterSetupMiddleware) {
-      config.setupMiddlewares = (middlewares, devServer) => {
-        if (onBeforeSetupMiddleware) onBeforeSetupMiddleware(devServer);
-        const nextMiddlewares = setupMiddlewares
-          ? setupMiddlewares(middlewares, devServer)
-          : middlewares;
-        if (onAfterSetupMiddleware) onAfterSetupMiddleware(devServer);
-        return nextMiddlewares;
-      };
-      delete config.onBeforeSetupMiddleware;
-      delete config.onAfterSetupMiddleware;
-    }
+    config.setupMiddlewares = (middlewares, devServer) => {
+      devServer.app.get("/custom-api.txt", (_req, res) => {
+        res.type("txt").sendFile("docs/custom-api.md", { root: paths.appPath });
+      });
+      if (onBeforeSetupMiddleware) onBeforeSetupMiddleware(devServer);
+      const nextMiddlewares = setupMiddlewares
+        ? setupMiddlewares(middlewares, devServer)
+        : middlewares;
+      if (onAfterSetupMiddleware) onAfterSetupMiddleware(devServer);
+      return nextMiddlewares;
+    };
+    delete config.onBeforeSetupMiddleware;
+    delete config.onAfterSetupMiddleware;
 
     return config;
   },

@@ -1099,7 +1099,7 @@ export default function SubtitleSetting() {
                 <MenuItem value={false}>{i18n("hide")}</MenuItem>
               </TextField>
             </Grid>
-            {/* 是否隐藏 YouTube 播放器控制栏中的 KT 字幕功能按钮 */}
+            {/* 是否隐藏 YouTube 播放器控制栏中的 CT 字幕功能按钮 */}
             <Grid item xs={12} sm={12} md={6} lg={6}>
               <TextField
                 fullWidth

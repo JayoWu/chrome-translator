@@ -32,7 +32,7 @@ export default function About() {
         <p>{i18n("settings_about_description")}</p>
         <p>
           <a href={URL_PROJECT_MAINTAINER} target="_blank" rel="noreferrer">
-            FeiNiao (@1523369326)
+            FeiNiao (@JayoWu)
           </a>
           {" · Windows / macOS"}
         </p>

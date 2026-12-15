@@ -24,7 +24,7 @@ chcp 65001 >nul
 $manifestPath = Join-Path $installDir 'manifest.json'
 @{
   name='com.kiss_translator.chatgpt'
-  description='KISS Translator local ChatGPT plan integration'
+  description='Chrome Translator local ChatGPT plan integration'
   path=$launcher
   type='stdio'
   allowed_origins=@($origin)
@@ -32,4 +32,4 @@ $manifestPath = Join-Path $installDir 'manifest.json'
 $registryPath = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.kiss_translator.chatgpt'
 New-Item -Path $registryPath -Force | Out-Null
 Set-Item -Path $registryPath -Value $manifestPath
-Write-Host 'Installed for this Chrome extension only. Open KISS Translator settings and select ChatGPT.'
+Write-Host 'Installed for this Chrome extension only. Open Chrome Translator settings and select ChatGPT.'

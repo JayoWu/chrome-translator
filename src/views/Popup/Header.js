@@ -22,7 +22,7 @@ export default function Header({
   children,
 }) {
   const i18n = useI18n();
-  const appName = process.env.REACT_APP_NAME || "KISS Translator";
+  const appName = process.env.REACT_APP_NAME || "Chrome Translator";
   const [feedbackAnchor, setFeedbackAnchor] = useState(null);
 
   const handleHomepage = () => {

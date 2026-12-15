@@ -66,6 +66,8 @@ try {
 
   // Chrome/Edge 安装包同时提供本机助手及安装说明；其他目标不附带。
   await copyChatGPTPlanToExtension(target, targetDir);
+  // Ship a readable local copy so the settings link also works offline.
+  await fs.copy("docs/custom-api.md", inDest("custom-api.txt"));
   if (target !== "web" && target !== "edge") {
     await fs.copy("three_party/pdfjs", inDest("pdfjs"));
   }

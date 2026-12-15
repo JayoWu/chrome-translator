@@ -130,7 +130,9 @@ function showErr(message) {
     fontWeight: "bold",
   });
 
-  const messageText = document.createTextNode(`KISS-Translator: ${message}`);
+  const messageText = document.createTextNode(
+    `${process.env.REACT_APP_NAME}: ${message}`
+  );
   banner.appendChild(messageText);
   banner.appendChild(closeButton);
 
@@ -355,7 +357,7 @@ export async function run(isUserscript = false) {
       trySyncAllSubRules(setting);
     }
   } catch (err) {
-    console.error("[KISS-Translator]", err);
+    console.error(`[${process.env.REACT_APP_NAME}]`, err);
     showErr(err.message); // 向前台页面绘制报错 Banner，便于用户感知与排查问题
   }
 }

@@ -43,7 +43,8 @@ import {
 } from "./storageState";
 
 let webdavRequestPatched = false;
-const GIST_SYNC_DESCRIPTION = "kiss translator sync files";
+const GIST_SYNC_DESCRIPTION = "Chrome Translator sync files";
+const LEGACY_GIST_DESCRIPTION = "kiss translator sync files";
 
 /**
  * 确保 WebDAV 库的 request 通道只被补丁一次。
@@ -140,8 +141,14 @@ export const getGistId = (input = "") => {
 
 const findGistByDescription = async (syncKey) => {
   const gists = await apiListGists(syncKey);
+  // Existing users may have a saved Gist under the previous product name.
+  const description = gists.some(
+    (gist) => gist.description === GIST_SYNC_DESCRIPTION
+  )
+    ? GIST_SYNC_DESCRIPTION
+    : LEGACY_GIST_DESCRIPTION;
   return gists
-    .filter((gist) => gist.description === GIST_SYNC_DESCRIPTION)
+    .filter((gist) => gist.description === description)
     .sort((a, b) => {
       const timeA = Date.parse(a.updated_at || a.created_at || 0);
       const timeB = Date.parse(b.updated_at || b.created_at || 0);

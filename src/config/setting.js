@@ -47,10 +47,10 @@ export const OPT_POPUP_DEFAULT_VIEW_ALL = [
 
 // 默认不参与整页翻译的网站黑名单 (例如翻译工具本身、特定系统页，避免死循环翻译)
 export const DEFAULT_BLACKLIST = [
-  "https://fishjar.github.io/kiss-translator/options.html",
+  process.env.REACT_APP_OPTIONSPAGE,
   "https://translate.google.com",
   "https://www.deepl.com/translator",
-];
+].filter(Boolean);
 export const DEFAULT_CSPLIST = []; // 默认禁用 CSP 安全策略的网址列表
 export const DEFAULT_ORILIST = ["https://dict.youdao.com"]; // 默认在跨域请求中需要重写 Origin 请求头的域名
 

@@ -1261,11 +1261,11 @@ describe("PopupCont capability parity", () => {
     expect(supportLinks).toHaveLength(2);
     expect(supportLinks[0].textContent).toContain("project_feedback");
     expect(supportLinks[0].href).toBe(
-      "https://github.com/1523369326/chrome-translator/issues"
+      "https://github.com/JayoWu/chrome-translator/issues"
     );
     expect(supportLinks[1].textContent).toContain("project_repository");
     expect(supportLinks[1].href).toBe(
-      "https://github.com/1523369326/chrome-translator"
+      "https://github.com/JayoWu/chrome-translator"
     );
     view.cleanup();
   });
