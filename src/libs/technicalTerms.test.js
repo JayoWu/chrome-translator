@@ -1,5 +1,12 @@
 import { protectTechnicalTerms } from "./technicalTerms";
 
+test("paper-specific literal terms keep their source case and word boundaries", () => {
+  const text = "3dgs token Tokens 3DGS token_id tokenizer";
+  const value = protectTechnicalTerms(text, { pdfPaper: true });
+  expect(value.terms).toEqual(["3dgs", "token", "Tokens", "3DGS", "token_id"]);
+  expect(value.restore(value.text)).toBe(text);
+});
+
 test("leaves ambiguous agent and token terms for the model to judge", () => {
   const protectedValue = protectTechnicalTerms(
     "Give agents reusable instructions and supporting files. Count input tokens."

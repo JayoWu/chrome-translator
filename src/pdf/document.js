@@ -25,9 +25,11 @@ export async function openDocument(source, signal) {
   });
   signal.addEventListener("abort", () => void task.destroy(), { once: true });
   const doc = await task.promise;
+  const firstView = (await doc.getPage(1)).getViewport({ scale: 1 });
   const pages = new Map();
   return {
     count: doc.numPages,
+    aspect: firstView.width / firstView.height,
     TextLayer: pdf.TextLayer,
     page(number) {
       if (!pages.has(number)) {
@@ -38,7 +40,7 @@ export async function openDocument(source, signal) {
             page,
             content,
             viewport,
-            blocks: extractParagraphs(content.items, viewport),
+            blocks: extractParagraphs(content.items, viewport, number),
           };
         });
         pages.set(number, pending);

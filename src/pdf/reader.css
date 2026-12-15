@@ -182,52 +182,84 @@ small {
   color: #ac312a;
 }
 .pages {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px;
-  min-height: 0;
+  position: relative;
   flex: 1;
-  padding: 18px;
-}
-.pages.text,
-.pages.original {
-  grid-template-columns: minmax(0, 1fr);
-  width: min(100%, 1050px);
-  margin: auto;
-}
-.pages > .original,
-.translation {
+  min-height: 0;
   overflow: auto;
-  min-width: 0;
-  scrollbar-gutter: stable;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 12px;
 }
-.paper,
-.translation {
-  background: white;
-  box-shadow: 0 1px 5px #15243c14;
+.pageStack {
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+  overflow-anchor: none;
+}
+.pageRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.split .pageRow {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .paper {
   position: relative;
-  margin: auto;
+  background: white;
+  box-shadow: 0 1px 5px #15243c20;
   overflow: hidden;
+  aspect-ratio: var(--aspect);
+  width: 100%;
+  min-width: 0;
+}
+.placeholder {
+  display: grid;
+  place-items: center;
+  color: #8696a6;
 }
 canvas {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+}
+.paper [role="alert"] {
+  position: absolute;
+  background: white;
+}
+.overlay {
+  position: absolute;
+  background: white;
+  box-shadow:
+    0.8px 0 white,
+    -0.8px 0 white;
+  color: #111;
+  cursor: text;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: "Times New Roman", "Noto Serif CJK SC", "Microsoft YaHei", serif;
+  line-height: 1.16;
 }
 .highlight {
   position: absolute;
   pointer-events: none;
-  background: #ffcd3a50;
-  outline: 2px solid #fcbb32;
-  mix-blend-mode: multiply;
+  outline: 1px solid #3978ce66;
+  background: #5596ff0c;
 }
-.translation {
-  padding: 0 clamp(12px, 2.4vw, 50px) 42px;
-  border-radius: 6px;
-  scroll-padding-top: 58px;
+.tools .readButton {
+  font-size: 13px;
+}
+dialog {
+  width: min(780px, 90vw);
+  max-height: 80vh;
+  padding: 0 26px 25px;
+  border: 0;
+  border-radius: 14px;
+  color: inherit;
+}
+dialog::backdrop {
+  background: #10203077;
 }
 .sectionTitle {
   justify-content: space-between;
@@ -239,25 +271,12 @@ canvas {
   border-bottom: 1px solid #e1e8ef;
   margin-bottom: 15px;
 }
-.sectionTitle span {
-  color: #60718b;
-  font-size: 13px;
-}
 article {
-  position: relative;
-  padding: 10px 14px 10px 50px;
-  border-radius: 8px;
+  padding: 14px;
 }
-article button {
-  position: absolute;
-  left: 3px;
-  top: 11px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: #4674b2;
-  padding: 3px 6px;
-  border: 1px solid transparent;
-  background: #f2f6fb;
+article[data-focus] {
+  background: #f0f6ff;
+  border-radius: 8px;
 }
 article p {
   font-size: 17px;
@@ -272,12 +291,6 @@ article .source {
     17px/1.6 Georgia,
     serif;
   margin-bottom: 8px;
-}
-article.active {
-  background: #fff7db;
-}
-article:hover:not(.active) {
-  background: #f6f9fc;
 }
 /* Text geometry follows Mozilla PDF.js TextLayer, see three_party/pdfjs/LICENSE. */
 .textLayer {
@@ -304,12 +317,10 @@ article:hover:not(.active) {
   background: #468aff50;
 }
 @media (max-width: 850px) {
-  .pages.split {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr 1fr;
-  }
   .pages {
     padding: 6px;
+  }
+  .pageRow {
     gap: 6px;
   }
   header,

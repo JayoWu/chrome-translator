@@ -89,7 +89,125 @@ function joinLines(a, b) {
   return a + " " + b;
 }
 
-export function extractParagraphs(items, viewport) {
+// Preserve the printed byline, figure labels and table cells on the canvas.
+// Only infer a byline when we can find both a title and a body boundary.
+function paperBlocks(blocks, viewport, number) {
+  const { width, height } = viewport;
+  const title =
+    number === 1 &&
+    blocks
+      .filter((b) => b.top < height * 0.3 && b.text.length >= 8)
+      .sort((a, b) => b.size - a.size)[0];
+  const body =
+    title &&
+    blocks
+      .filter(
+        (b) =>
+          b.top > title.bottom &&
+          (/^(?:abstract\b|摘要|(?:fig(?:ure)?\.|figure)\s*\d|1\s+introduction)/i.test(
+            b.text
+          ) ||
+            (b.text.length > 140 && !/[∗†@]/.test(b.text)))
+      )
+      .sort((a, b) => a.top - b.top)[0];
+  const hasByline =
+    body &&
+    blocks.some(
+      (b) =>
+        b.top > title.bottom &&
+        b.top < body.top &&
+        (/[∗†@]/.test(b.text) ||
+          /^(?:[\p{Lu}][\p{L}.-]+\s+){1,3}[\p{Lu}][\p{L}.-]+[\d,*]*$/u.test(
+            b.text
+          ))
+    );
+  // Repeated numeric columns and their compact header are part of a table.
+  const tableRows = new Set();
+  blocks.forEach((block, i) => {
+    if (!/(?:\b\d+(?:\.\d+)?%?\s+){4}/.test(block.text)) return;
+    tableRows.add(block);
+    const header = blocks[i - 1];
+    if (
+      header &&
+      header.size <= block.size * 1.05 &&
+      Math.abs(block.top - header.bottom) < block.size &&
+      Math.min(
+        Math.abs(header.left - block.left),
+        Math.abs(header.right - block.right)
+      ) < block.size &&
+      header.text.length < 100 &&
+      !/^Table\b/i.test(header.text)
+    )
+      tableRows.add(header);
+  });
+  const numberedEntry = /^\[\d+\]\s+[A-Z]/;
+  const bibliography =
+    blocks.filter((b) => numberedEntry.test(b.text)).length >= 2;
+  let inReferences = false,
+    addressEnd = 0;
+  return blocks.filter((b) => {
+    const { text, top, left, right, size } = b;
+    if (tableRows.has(b)) return false;
+    if (/^(?:references|bibliography|参考文献)$/i.test(text))
+      inReferences = true;
+    else if (
+      /^(?:[Aa]ppendix\b|APPENDIX\b|[A-Z]\.?\s+[A-Z]|附录)/.test(text) &&
+      size >= 10
+    )
+      inReferences = false;
+    else if (inReferences || (bibliography && numberedEntry.test(text))) {
+      inReferences = true;
+      return false;
+    }
+    if (
+      hasByline &&
+      top > title.bottom &&
+      top < body.top &&
+      size < title.size * 0.95
+    )
+      return false;
+    if (
+      /^Authors[’'] addresses:/i.test(text) ||
+      (addressEnd && Math.abs(top - addressEnd) < size * 0.55)
+    ) {
+      addressEnd = b.bottom;
+      return false;
+    }
+    if (
+      /@|^ACM (?:Reference Format|Trans\.)|^\d+:\d+\s*•|•\s*\d+:\d+$/i.test(
+        text
+      )
+    )
+      return false;
+    if (text.length < 90 && (top < height * 0.045 || top > height * 0.94))
+      return false;
+    const heading =
+      /^(?:\d+(?:\.\d+)*\.?\s+[A-Z]|abstract\b|references\b|摘要)/i.test(text);
+    if (!heading && text.length < 65 && b !== title) {
+      if (/^(?:[\d(]|[A-Za-z]\()|[∑∏∫√≈≃=∈]|\d\s*(?:fps|ms)\b/i.test(text))
+        return false;
+      if (
+        blocks.some(
+          (other) =>
+            other !== b &&
+            Math.abs(other.top - top) < size * 0.65 &&
+            (other.right <= left || other.left >= right) &&
+            (right - left < width * 0.24 ||
+              other.right - other.left < width * 0.24) &&
+            other.text.length < 90
+        )
+      )
+        return false;
+    }
+    b.heading = heading || (b === title && !!body);
+    b.centered =
+      Math.abs(left + right - width) < size * 2 &&
+      (b.heading || b.bottom - top < size * 1.5);
+    return true;
+  });
+}
+
+export function extractParagraphs(items, viewport, number) {
   const lines = readingOrder(collectLines(items, viewport), viewport.width);
   const blocks = [];
   let prev;
@@ -129,7 +247,8 @@ export function extractParagraphs(items, viewport) {
     }
     prev = line;
   }
-  return blocks.filter(({ text }) => {
+  const candidates = number ? paperBlocks(blocks, viewport, number) : blocks;
+  return candidates.filter(({ text }) => {
     if (
       /^(?:https?:\/\/|www\.)/i.test(text) ||
       text.split(/\s+/).every((s) => s.includes("@"))

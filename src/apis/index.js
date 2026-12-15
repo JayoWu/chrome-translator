@@ -819,10 +819,11 @@ export const apiTranslate = async ({
   }
 
   const technicalTermProtection =
-    (apiSetting.apiType === OPT_TRANS_CHATGPT ||
+    apiSetting.pdfPaper ||
+    ((apiSetting.apiType === OPT_TRANS_CHATGPT ||
       apiSetting.apiType === OPT_TRANS_OPENAI) &&
-    apiSetting.autoProtectTechnicalTerms
-      ? protectTechnicalTerms(text)
+      apiSetting.autoProtectTechnicalTerms)
+      ? protectTechnicalTerms(text, { pdfPaper: apiSetting.pdfPaper })
       : { text, restore: (value) => value };
   const requestText = technicalTermProtection.text;
   const restoreTechnicalTerms = technicalTermProtection.restore;
@@ -904,7 +905,7 @@ export const apiTranslate = async ({
   if (apiType === OPT_TRANS_BUILTINAI) {
     // 2.1 浏览器本地 AI 翻译路径
     translation = await apiBuiltinAITranslate({
-      text,
+      text: requestText,
       from,
       to,
       apiSetting,
@@ -930,7 +931,7 @@ export const apiTranslate = async ({
             configuredBatchConcurrency >= 1
           ? Math.floor(configuredBatchConcurrency)
           : 1;
-    const key = `${apiSlug}_${fromLang}_${toLang}_${textFormat}_${enableStream ? "stream" : "batch"}_${promptSig}_${effectiveBatchConcurrency}`;
+    const key = `${apiSlug}_${fromLang}_${toLang}_${textFormat}_${enableStream ? "stream" : "batch"}_${promptSig}_${effectiveBatchConcurrency}${apiSetting.pdfPaper ? "_paper" : ""}`;
     const queue = getBatchQueue(key, handleTranslate, {
       batchInterval,
       batchSize,

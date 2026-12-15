@@ -18,7 +18,12 @@ export async function translateBlocks({
           text: blocks[index].text,
           fromLang,
           toLang,
-          apiSetting: { ...api, useContext: false, contextSize: 0 },
+          apiSetting: {
+            ...api,
+            pdfPaper: true,
+            useContext: false,
+            contextSize: 0,
+          },
           docInfo: {},
           textFormat: "text",
           signal,

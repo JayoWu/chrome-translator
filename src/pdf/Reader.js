@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { apiTranslate } from "../apis";
 import {
@@ -10,7 +10,7 @@ import {
 import { isPdfTab, pdfUrl } from "./source";
 import { openDocument } from "./document";
 import { translateBlocks } from "./translate";
-import Original from "./Original";
+import Continuous from "./Continuous";
 
 export default function Reader({ apis, rule, tab }) {
   const [book, setBook] = useState(null);
@@ -165,7 +165,7 @@ function Workspace({ doc, name, first, apis, rule }) {
   const [sheet, setSheet] = useState(null);
   const [zoom, setZoom] = useState(1);
   const [mode, setMode] = useState("split");
-  const [selected, setSelected] = useState(null);
+  const [detail, setDetail] = useState(null);
   const [slug, setSlug] = useState(
     apis.find((a) => a.apiSlug === rule.apiSlug)?.apiSlug || apis[0]?.apiSlug
   );
@@ -178,7 +178,21 @@ function Workspace({ doc, name, first, apis, rule }) {
   const [printPages, setPrintPages] = useState([]);
   const [exporting, setExporting] = useState(false);
   const job = useRef(null);
-  const panel = useRef(null);
+  const jump = useRef(null);
+  const visible = useRef(first);
+  const onPage = useCallback((n) => {
+    visible.current = n;
+    setNumber(n);
+  }, []);
+  const onRead = useCallback(
+    (n, index) => {
+      doc
+        .page(n)
+        .then((data) => setDetail({ n, index, blocks: data.blocks }))
+        .catch(() => setNotice("本页读取失败"));
+    },
+    [doc]
+  );
   const api = apis.find((a) => a.apiSlug === slug);
   const targets = OPT_LANGS_TO_REVERSED.filter(([code]) =>
     (OPT_LANGS_TO_SPEC[api?.apiType] || OPT_LANGS_SPEC_DEFAULT).has(code)
@@ -187,6 +201,8 @@ function Workspace({ doc, name, first, apis, rule }) {
 
   useEffect(() => {
     let active = true;
+    setSheet(null);
+    setPageError(false);
     doc
       .page(number)
       .then((value) => {
@@ -202,11 +218,7 @@ function Workspace({ doc, name, first, apis, rule }) {
   useEffect(() => () => job.current?.abort(), []);
   function go(n) {
     if (!Number.isInteger(n) || n < 1 || n > doc.count || n === number) return;
-    setSheet(null);
-    setPageError(false);
-    setSelected(null);
-    setNumber(n);
-    if (panel.current) panel.current.scrollTop = 0;
+    jump.current?.(n);
   }
   function stop() {
     job.current?.abort();
@@ -228,8 +240,17 @@ function Workspace({ doc, name, first, apis, rule }) {
     let failed = 0,
       skipped = 0;
     try {
+      const pending = new Set(
+        Array.from(
+          { length: total },
+          (_, i) => ((number - 1 + i) % doc.count) + 1
+        )
+      );
       for (let i = 0; i < total; i++) {
-        const n = ((number - 1 + i) % doc.count) + 1;
+        const n = pending.has(visible.current)
+          ? visible.current
+          : pending.values().next().value;
+        pending.delete(n);
         setProgress(
           all
             ? "全文 " + (i + 1) + " / " + total + " · 第 " + n + " 页"
@@ -252,6 +273,7 @@ function Workspace({ doc, name, first, apis, rule }) {
           translate: apiTranslate,
           done,
           onResult(index, value) {
+            if (value.partial !== undefined) return;
             if (value.error) pageFailures++;
             setResults((prev) => ({
               ...prev,
@@ -271,7 +293,7 @@ function Workspace({ doc, name, first, apis, rule }) {
               ? "已跳过 " + skipped + " 页无可译文字的页面。"
               : all
                 ? "全文翻译完成"
-                : "本页翻译完成"
+                : "第 " + number + " 页翻译完成"
         );
     } catch {
       if (!signal.aborted) setNotice("页面读取失败，已保留完成的译文。");
@@ -447,13 +469,31 @@ function Workspace({ doc, name, first, apis, rule }) {
         >
           <option value="split">双栏对照</option>
           <option value="original">仅原文</option>
-          <option value="text">双语精读</option>
+          <option value="translated">仅译文</option>
         </select>
+        <button
+          className="readButton"
+          disabled={!sheet?.blocks.length}
+          onClick={() => onRead(number, 0)}
+        >
+          双语精读
+        </button>
+        <span>
+          {pageError
+            ? "本页读取失败"
+            : !sheet
+              ? "排版中…"
+              : !sheet.blocks.length
+                ? "本页无可译文字，扫描件需 OCR"
+                : translated + "/" + sheet.blocks.length + " 段已译"}
+        </span>
         <span className="spacer" />
         <span role="status">
           {!api
             ? "请在设置中启用翻译服务"
-            : progress || notice || "仅向所选服务发送待译文字"}
+            : progress ||
+              notice ||
+              (translated ? "点击正文放大对照" : "未翻译区域显示原文")}
         </span>
       </div>
       {printPages.length > 0 && (
@@ -475,76 +515,53 @@ function Workspace({ doc, name, first, apis, rule }) {
           ))}
         </div>
       )}
-      {!sheet ? (
-        <p className="center">
-          {pageError ? "本页读取失败，请尝试其他页。" : "正在排版…"}
-        </p>
-      ) : (
-        <div className={"pages " + mode}>
-          {mode !== "text" && (
-            <Original
-              key={number}
-              sheet={sheet}
-              TextLayer={doc.TextLayer}
-              zoom={zoom}
-              selected={selected}
-              onLocate={(i) => {
-                setSelected(i);
-                panel.current
-                  ?.querySelector('[data-index="' + i + '"]')
-                  ?.scrollIntoView({ block: "center", behavior: "smooth" });
-              }}
-            />
-          )}
-          {mode !== "original" && (
-            <section ref={panel} className="translation" key={"page" + number}>
-              <div className="sectionTitle">
-                <strong>{mode === "text" ? "双语精读" : "段落对照"}</strong>
-                <span>
-                  {translated} / {sheet.blocks.length} 段已译
-                </span>
-              </div>
-              {!sheet.blocks.length && (
-                <p>本页没有可提取的文字。扫描件请先进行 OCR 文字识别。</p>
-              )}
-              {sheet.blocks.map((block, index) => {
-                const result = current[index];
-                const output = result?.text || (progress && result?.partial);
-                return (
-                  <article
-                    key={index}
-                    data-index={index}
-                    className={selected === index ? "active" : ""}
-                  >
-                    <button
-                      title="定位原文"
-                      aria-label={"定位第 " + (index + 1) + " 段"}
-                      onClick={() => setSelected(index)}
-                    >
-                      {String(index + 1).padStart(2, "0")}
-                    </button>
-                    {(!output || mode === "text") && (
-                      <p dir="auto" className={output ? "source" : ""}>
-                        {block.text}
-                      </p>
-                    )}
-                    {output && (
-                      <p dir="auto" lang={target}>
-                        {output}
-                      </p>
-                    )}
-                    {result?.error && (
-                      <small role="alert">
-                        此段翻译失败，可点击「翻译本页」重试。
-                      </small>
-                    )}
-                  </article>
-                );
-              })}
-            </section>
-          )}
-        </div>
+      <Continuous
+        doc={doc}
+        first={first}
+        mode={mode}
+        zoom={zoom}
+        results={results}
+        target={target}
+        jump={jump}
+        onPage={onPage}
+        onRead={onRead}
+      />
+      {detail && (
+        <Detail
+          detail={detail}
+          target={target}
+          entries={results[detail.n]}
+          close={() => setDetail(null)}
+        />
       )}
     </>
+  );
+}
+
+function Detail({ detail, target, entries, close }) {
+  const modal = useRef(null);
+  useEffect(() => {
+    const el = modal.current;
+    el.showModal();
+    el.querySelector("[data-focus]")?.scrollIntoView({ block: "center" });
+  }, []);
+  return (
+    <dialog ref={modal} onClose={close} aria-label="双语精读">
+      <div className="sectionTitle">
+        <strong>双语精读 · 第 {detail.n} 页</strong>
+        <button onClick={() => modal.current.close()}>关闭</button>
+      </div>
+      {detail.blocks.map((b, i) => (
+        <article key={i} data-focus={i === detail.index || undefined}>
+          <p className="source" dir="auto">
+            {b.text}
+          </p>
+          <p lang={target} dir="auto">
+            {entries?.[i]?.text ||
+              (entries?.[i]?.error ? "翻译失败，请重试。" : "")}
+          </p>
+        </article>
+      ))}
+    </dialog>
   );
 }

@@ -1,3 +1,11 @@
+import { genTransReq, parseTransRes, handleTranslate } from "./trans";
+import {
+  DEFAULT_API_LIST,
+  OPT_TRANS_CHATGPT,
+  OPT_TRANS_OPENAI,
+  API_SPE_TYPES,
+  resolveApiPromptSettings,
+} from "../config";
 jest.mock("query-string", () => ({
   stringify: (obj) => new URLSearchParams(obj).toString(),
 }));
@@ -7,15 +15,29 @@ jest.mock("../libs/fetch", () => ({
   fetchStream: jest.fn(),
 }));
 jest.mock("../libs/docInfo", () => ({ getDocInfo: () => ({}) }));
-import { genTransReq, parseTransRes, handleTranslate } from "./trans";
-import {
-  DEFAULT_API_LIST,
-  OPT_TRANS_CHATGPT,
-  OPT_TRANS_OPENAI,
-  API_SPE_TYPES,
-  resolveApiPromptSettings,
-} from "../config";
 const { fetchStream, fetchData } = require("../libs/fetch");
+
+test.each([true, false])(
+  "paper translation uses scientific terminology without context (batch %s)",
+  async (useBatchFetch) => {
+    const [, init] = await genTransReq({
+      ...DEFAULT_API_LIST.find((item) => item.apiType === OPT_TRANS_CHATGPT),
+      pdfPaper: true,
+      useBatchFetch,
+      texts: ["Encode {{KTT0}}."],
+      from: "en",
+      to: "zh-CN",
+      fromLang: "en",
+      toLang: "zh-CN",
+      docInfo: { title: "secret title", context: "private context" },
+    });
+    expect(init.body).toContain("scientific paper");
+    expect(init.body).toContain("3DGS, token, agent");
+    expect(init.body).not.toMatch(
+      /secret title|private context|Preserve ambiguous terms/
+    );
+  }
+);
 
 test("ChatGPT ignores custom destination, key, headers, body and request hook", async () => {
   const setting = DEFAULT_API_LIST.find(

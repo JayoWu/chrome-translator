@@ -60,6 +60,53 @@ test("keeps a wrapped final word in a widely spaced sentence", () => {
     "Another paragraph.",
   ]);
 });
+test("keeps authors, table rows and display equations on the PDF canvas", () => {
+  const blocks = extractParagraphs(
+    [
+      run("Learning from many views", 160, 90, 280, 18),
+      run("Alice Chen", 160, 130, 80),
+      run("John Smith", 360, 130, 80),
+      run("University of Toronto", 210, 150, 180),
+      run("Abstract", 270, 210, 60, 12),
+      run("The robot uses 3DGS to model scenes.", 85, 240, 420),
+      run("Method", 85, 310, 65),
+      run("Accuracy", 300, 310, 75),
+      run("X = Y + Z", 180, 370, 100),
+      run("Figure 1: A robot.", 85, 475, 100),
+    ],
+    { ...viewport, height: 800 },
+    1
+  );
+  expect(blocks.map((b) => b.text)).toEqual([
+    "Learning from many views",
+    "Abstract",
+    "The robot uses 3DGS to model scenes.",
+    "Figure 1: A robot.",
+  ]);
+  expect(blocks[0]).toMatchObject({ heading: true, centered: true });
+});
+
+test("preserves dense numeric tables and bibliographies while translating captions", () => {
+  const blocks = extractParagraphs(
+    [
+      run("Table 1. Reconstruction error.", 60, 60),
+      run("Mic Chair Ship Lego Drums", 60, 85),
+      run("Ours 33.26 33.98 29.62 29.14 34.10", 60, 97),
+      run("References", 60, 130, 100, 14),
+      run("[1] Alice Chen. Robots. 2023.", 60, 150),
+      run("In Proceedings of the Conference.", 73, 162),
+      run("A Appendix", 60, 200, 120, 14),
+    ],
+    { ...viewport, height: 800 },
+    3
+  );
+  expect(blocks.map((b) => b.text)).toEqual([
+    "Table 1. Reconstruction error.",
+    "References",
+    "A Appendix",
+  ]);
+});
+
 test("recognizes versioned arXiv papers and rejects unsupported URLs", () => {
   const check = (url) => isPdfTab({ id: 8, url });
   expect(check("https://arxiv.org/pdf/1706.03762v7#page=4")).toBe(true);
@@ -95,7 +142,7 @@ test("retries only unfinished blocks and excludes document context and persisten
   expect(translate).toHaveBeenCalledTimes(1);
   expect(translate.mock.calls[0][0]).toMatchObject({
     text: "Next",
-    apiSetting: { useContext: false, contextSize: 0 },
+    apiSetting: { pdfPaper: true, useContext: false, contextSize: 0 },
     docInfo: {},
     useCache: false,
   });

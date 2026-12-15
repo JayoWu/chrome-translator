@@ -199,6 +199,9 @@ const buildContextBlock = (context) => {
 const TECHNICAL_TERM_POLICY =
   "Keep standard technical terms, acronyms, model/product names, and code identifiers in their original form. Preserve ambiguous terms such as agent and token when they are used technically; translate them only when clearly used in an ordinary nontechnical sense. Judge only from the current source segments.";
 
+const PAPER_TERM_POLICY =
+  "Translate as a scientific paper. Keep established AI, graphics, robotics and programming terms (3DGS, token, agent, Transformer), acronyms, model and method names, code, author names, citations and math in their original form. Copy {{KTT...}} placeholders exactly. Use only the supplied text.";
+
 // 智能替换块级占位符：独立成行时展开或彻底抹除，行内时普通替换
 const renderBlockPlaceholder = (
   template,
@@ -1782,7 +1785,9 @@ export const genTransReq = async ({ reqHook, ...args }) => {
     // summaries and surrounding-paragraph context. Only the current batch,
     // translation instructions and explicit glossary are sent.
     const docInfo =
-      apiType === OPT_TRANS_CHATGPT ? {} : externalDocInfo || getDocInfo();
+      apiType === OPT_TRANS_CHATGPT || args.pdfPaper
+        ? {}
+        : externalDocInfo || getDocInfo();
 
     let baseSystemPrompt = events
       ? buildSubtitleSystemPrompt({
@@ -1807,7 +1812,11 @@ export const genTransReq = async ({ reqHook, ...args }) => {
           tone,
         });
 
-    if (
+    if (args.pdfPaper && !events) {
+      baseSystemPrompt = [baseSystemPrompt, PAPER_TERM_POLICY]
+        .filter(Boolean)
+        .join("\n");
+    } else if (
       (apiType === OPT_TRANS_CHATGPT && autoProtectTechnicalTerms !== false) ||
       (apiType === OPT_TRANS_OPENAI && autoProtectTechnicalTerms && !events)
     ) {

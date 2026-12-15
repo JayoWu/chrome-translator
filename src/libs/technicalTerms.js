@@ -103,11 +103,13 @@ function getPlaceholderPrefix(text) {
  * Protect technical terms in one source segment and return a restoration
  * function for complete or streaming translations.
  */
-export function protectTechnicalTerms(input) {
+export function protectTechnicalTerms(input, { pdfPaper = false } = {}) {
   const source = String(input ?? "");
   if (!source) return { text: source, terms: [], restore: (value) => value };
 
   const matches = [];
+  // Literal paper terminology only. Web prose keeps its prompt-based policy.
+  if (pdfPaper) collectMatches(source, /\btokens?\b/gi, matches);
   collectMatches(source, ALWAYS_PROTECTED_RE, matches);
   collectMatches(source, TECHNICAL_SHAPE_RE, matches);
 
