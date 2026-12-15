@@ -1,0 +1,951 @@
+import { useEffect } from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { APP_CONSTS } from "../config";
+import useSelectionController from "./useSelectionController";
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+jest.mock("../libs/mobile", () => ({
+  isMobile: false,
+}));
+
+jest.mock("../libs/detectFast", () => {
+  const actual = jest.requireActual("../libs/detectFast");
+  return {
+    ...actual,
+    detectLangFast: jest.fn(),
+  };
+});
+
+import { detectLangFast } from "../libs/detectFast";
+
+function makeSelection(text, container, rectOverride) {
+  const rect = rectOverride || {
+    left: 10,
+    right: 30,
+    bottom: 40,
+  };
+  const range = {
+    commonAncestorContainer: container?.firstChild || container,
+    getBoundingClientRect: () => rect,
+    getClientRects: () => [rect],
+  };
+
+  return {
+    isCollapsed: !text,
+    rangeCount: text ? 1 : 0,
+    toString: () => text,
+    getRangeAt: () => range,
+  };
+}
+
+function createParagraph(text, parent = document.body) {
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text;
+  parent.appendChild(paragraph);
+  return paragraph;
+}
+
+function createPanelTarget() {
+  const host = document.createElement("div");
+  host.id = APP_CONSTS.boxID;
+  document.body.appendChild(host);
+
+  const shadow = host.attachShadow({ mode: "open" });
+  const wrapper = document.createElement("div");
+  wrapper.className = `${APP_CONSTS.boxID}_wrapper`;
+  shadow.appendChild(wrapper);
+
+  return { host, shadow, wrapper };
+}
+
+function TestController({
+  onState,
+  triggerMode = "click",
+  btnPositionMode = "fixed",
+  btnOffsetX = 0,
+  btnOffsetY = 0,
+  tranboxInteractMode = "-",
+  hideClickAway = false,
+  followSelection = false,
+  boxOffsetY = 0,
+  boxSize = { w: 320, h: 240 },
+  setBoxPosition = jest.fn(),
+  toLang = "zh-CN",
+  skipLangs,
+}) {
+  const tranboxSetting = {
+    triggerMode,
+    hideTranBtn: false,
+    btnPositionMode,
+    btnOffsetX,
+    btnOffsetY,
+    tranboxInteractMode,
+    toLang,
+    ...(skipLangs === undefined ? {} : { skipLangs }),
+  };
+  const state = useSelectionController({
+    tranboxSetting,
+    followSelection,
+    boxOffsetX: 0,
+    boxOffsetY,
+    boxSize,
+    setBoxPosition,
+    hideClickAway,
+  });
+
+  useEffect(() => {
+    onState(state);
+  });
+
+  return null;
+}
+
+function renderController(props = {}) {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const setBoxPosition = props.setBoxPosition || jest.fn();
+  let currentState;
+
+  act(() => {
+    root.render(
+      <TestController
+        onState={(state) => (currentState = state)}
+        setBoxPosition={setBoxPosition}
+        {...props}
+      />
+    );
+  });
+
+  return {
+    root,
+    setBoxPosition,
+    get state() {
+      return currentState;
+    },
+  };
+}
+
+async function dispatchWindowMouseup(
+  delay = 200,
+  { clientX = 0, clientY = 0 } = {}
+) {
+  await act(async () => {
+    window.dispatchEvent(
+      new MouseEvent("mouseup", {
+        bubbles: true,
+        button: 0,
+        clientX,
+        clientY,
+      })
+    );
+    jest.advanceTimersByTime(delay);
+    await Promise.resolve();
+  });
+}
+
+async function dispatchWindowDblclick() {
+  await act(async () => {
+    window.dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, button: 0 })
+    );
+    jest.runOnlyPendingTimers();
+    await Promise.resolve();
+  });
+}
+
+async function dispatchPanelMouseup(target, composedPath) {
+  await act(async () => {
+    const event = new MouseEvent("mouseup", {
+      bubbles: true,
+      composed: true,
+      button: 0,
+      clientX: 120,
+      clientY: 160,
+    });
+    Object.defineProperty(event, "composedPath", {
+      value: () => composedPath,
+    });
+
+    target.dispatchEvent(event);
+    jest.runOnlyPendingTimers();
+    await Promise.resolve();
+  });
+}
+
+describe("useSelectionController", () => {
+  let currentSelection;
+  let windowGetSelectionSpy;
+  let documentGetSelectionSpy;
+  const originalInnerWidth = window.innerWidth;
+  const originalInnerHeight = window.innerHeight;
+  const originalScrollX = window.scrollX;
+  const originalScrollY = window.scrollY;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    document.body.innerHTML = "";
+    currentSelection = null;
+    detectLangFast.mockReset();
+    detectLangFast.mockResolvedValue("");
+    windowGetSelectionSpy = jest
+      .spyOn(window, "getSelection")
+      .mockImplementation(() => currentSelection);
+    documentGetSelectionSpy = jest
+      .spyOn(document, "getSelection")
+      .mockImplementation(() => currentSelection);
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: originalInnerWidth,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: originalInnerHeight,
+    });
+    Object.defineProperty(window, "scrollX", {
+      configurable: true,
+      value: originalScrollX,
+    });
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      value: originalScrollY,
+    });
+    windowGetSelectionSpy.mockRestore();
+    documentGetSelectionSpy.mockRestore();
+    jest.useRealTimers();
+  });
+
+  test("keeps page selections pending until the trigger button in click mode", async () => {
+    const controller = renderController();
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowMouseup(16);
+    expect(detectLangFast).not.toHaveBeenCalled();
+
+    expect(controller.state.selectedText).toBe("library");
+    expect(controller.state.text).toBe("");
+    expect(controller.state.textContext).toBe("");
+    expect(controller.state.showBtn).toBe(true);
+    expect(controller.state.showBox).toBe(false);
+
+    act(() => {
+      controller.state.handleOpenTranbox();
+    });
+
+    expect(controller.state.text).toBe("library");
+    expect(controller.state.textContext).toBe("The library is open.");
+    expect(controller.state.showBox).toBe(true);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test.each([true, false])(
+    "outside clicks respect hideClickAway=%s even while text stays selected",
+    (hideClickAway) => {
+      const controller = renderController({ hideClickAway });
+      currentSelection = makeSelection("library", createParagraph("library"));
+
+      act(() => controller.state.handleOpenTranbox("library"));
+      act(() => document.body.click());
+
+      expect(controller.state.showBox).toBe(!hideClickAway);
+      act(() => controller.root.unmount());
+    }
+  );
+
+  test.each(["span", "button", "textarea"])(
+    "clicking a panel %s inside its shadow root keeps the panel open",
+    (tagName) => {
+      const controller = renderController({ hideClickAway: true });
+      const { wrapper } = createPanelTarget();
+      const target = document.createElement(tagName);
+      wrapper.appendChild(target);
+
+      act(() => controller.state.handleOpenTranbox("library"));
+      act(() => target.click());
+
+      expect(controller.state.showBox).toBe(true);
+      act(() => controller.root.unmount());
+    }
+  );
+
+  test("the translation button's opening click keeps the panel open", () => {
+    const controller = renderController({ hideClickAway: true });
+    const { wrapper } = createPanelTarget();
+    const button = document.createElement("button");
+    button.className = "KT-tranbtn";
+    wrapper.appendChild(button);
+    button.addEventListener("mouseup", () => {
+      controller.state.handleOpenTranbox("library");
+    });
+
+    act(() =>
+      button.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }))
+    );
+    act(() => button.click());
+
+    expect(controller.state.showBox).toBe(true);
+    act(() => controller.root.unmount());
+  });
+
+  test("keeps existing context when a later page mouseup has an empty selection", async () => {
+    const controller = renderController();
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowMouseup();
+
+    act(() => {
+      controller.state.handleOpenTranbox();
+    });
+
+    expect(controller.state.textContext).toBe("The library is open.");
+    expect(controller.state.showBox).toBe(true);
+
+    currentSelection = makeSelection("", null);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.text).toBe("library");
+    expect(controller.state.textContext).toBe("The library is open.");
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("ignores panel control clicks when preserving the current selection context", async () => {
+    const controller = renderController();
+    const pageParagraph = createParagraph("The library is open.");
+    const { host, shadow, wrapper } = createPanelTarget();
+    const tab = document.createElement("button");
+
+    tab.setAttribute("role", "tab");
+    wrapper.appendChild(tab);
+    Object.defineProperty(shadow, "getSelection", {
+      configurable: true,
+      value: () => currentSelection,
+    });
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowMouseup();
+
+    act(() => {
+      controller.state.handleOpenTranbox();
+    });
+
+    currentSelection = makeSelection(
+      "Other",
+      createParagraph("Other panel text.", wrapper)
+    );
+    await dispatchPanelMouseup(tab, [
+      tab,
+      wrapper,
+      shadow,
+      host,
+      document.body,
+      document,
+      window,
+    ]);
+
+    expect(controller.state.text).toBe("library");
+    expect(controller.state.selectedText).toBe("library");
+    expect(controller.state.textContext).toBe("The library is open.");
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("keeps panel text selections pending until the trigger button in click mode", async () => {
+    const controller = renderController();
+    const pageParagraph = createParagraph("The library is open.");
+    const { host, shadow, wrapper } = createPanelTarget();
+    const panelParagraph = createParagraph(
+      "Panel selected word context.",
+      wrapper
+    );
+
+    Object.defineProperty(shadow, "getSelection", {
+      configurable: true,
+      value: () => currentSelection,
+    });
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowMouseup();
+
+    act(() => {
+      controller.state.handleOpenTranbox();
+    });
+
+    currentSelection = makeSelection("selected", panelParagraph);
+    await dispatchPanelMouseup(panelParagraph, [
+      panelParagraph,
+      wrapper,
+      shadow,
+      host,
+      document.body,
+      document,
+      window,
+    ]);
+
+    expect(controller.state.text).toBe("library");
+    expect(controller.state.selectedText).toBe("selected");
+    expect(controller.state.textContext).toBe("The library is open.");
+    expect(controller.state.showBtn).toBe(true);
+
+    act(() => {
+      controller.state.handleOpenTranbox();
+    });
+
+    expect(controller.state.text).toBe("selected");
+    expect(controller.state.textContext).toBe("Panel selected word context.");
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("opens panel selections directly in panel interact click mode", async () => {
+    const controller = renderController({ tranboxInteractMode: "click" });
+    const pageParagraph = createParagraph("The library is open.");
+    const { host, shadow, wrapper } = createPanelTarget();
+    const panelParagraph = createParagraph(
+      "Panel selected word context.",
+      wrapper
+    );
+
+    Object.defineProperty(shadow, "getSelection", {
+      configurable: true,
+      value: () => currentSelection,
+    });
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowMouseup();
+
+    act(() => {
+      controller.state.handleOpenTranbox();
+    });
+
+    currentSelection = makeSelection("selected", panelParagraph);
+    await dispatchPanelMouseup(panelParagraph, [
+      panelParagraph,
+      wrapper,
+      shadow,
+      host,
+      document.body,
+      document,
+      window,
+    ]);
+
+    expect(controller.state.text).toBe("selected");
+    expect(controller.state.textContext).toBe("Panel selected word context.");
+    expect(controller.state.showBtn).toBe(false);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("uses the pointer position when a panel selection has an empty rect", async () => {
+    const controller = renderController();
+    const { host, shadow, wrapper } = createPanelTarget();
+    const panelParagraph = createParagraph(
+      "Panel selected word context.",
+      wrapper
+    );
+
+    Object.defineProperty(shadow, "getSelection", {
+      configurable: true,
+      value: () => currentSelection,
+    });
+
+    currentSelection = makeSelection("selected", panelParagraph, {
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      width: 0,
+      height: 0,
+    });
+    await dispatchPanelMouseup(panelParagraph, [
+      panelParagraph,
+      wrapper,
+      shadow,
+      host,
+      document.body,
+      document,
+      window,
+    ]);
+
+    expect(controller.state.showBtn).toBe(true);
+    expect(controller.state.position.x).toBeGreaterThan(0);
+    expect(controller.state.position.y).toBeGreaterThan(0);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("keeps the fixed trigger button inside the viewport", async () => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: 320,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: 240,
+    });
+    Object.defineProperty(window, "scrollX", {
+      configurable: true,
+      value: 600,
+    });
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      value: 900,
+    });
+    const btnOffsetX = "12";
+    const btnOffsetY = "8";
+    const controller = renderController({ btnOffsetX, btnOffsetY });
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph, {
+      left: 300,
+      right: 318,
+      top: 220,
+      bottom: 238,
+      width: 18,
+      height: 18,
+    });
+    await dispatchWindowMouseup();
+
+    expect(controller.state.position).toEqual({ x: 280, y: 200 });
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("clamps negative fixed offsets at the viewport origin", async () => {
+    const controller = renderController({
+      btnOffsetX: "-200",
+      btnOffsetY: "-200",
+    });
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph, {
+      left: 2,
+      right: 10,
+      top: 2,
+      bottom: 12,
+      width: 8,
+      height: 10,
+    });
+    await dispatchWindowMouseup();
+
+    expect(controller.state.position).toEqual({ x: 0, y: 0 });
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("clamps pointer mode using viewport coordinates", async () => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: 320,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: 240,
+    });
+    const controller = renderController({
+      btnPositionMode: "mouse",
+      btnOffsetX: "200",
+      btnOffsetY: "200",
+    });
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowMouseup(200, { clientX: 318, clientY: 238 });
+
+    expect(controller.state.position).toEqual({ x: 280, y: 200 });
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("reclamps a visible trigger button after viewport resize", async () => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: 320,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: 240,
+    });
+    const controller = renderController();
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph, {
+      left: 260,
+      right: 280,
+      top: 180,
+      bottom: 200,
+      width: 20,
+      height: 20,
+    });
+    await dispatchWindowMouseup();
+    expect(controller.state.position).toEqual({ x: 280, y: 200 });
+
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: 200,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: 150,
+    });
+    act(() => window.dispatchEvent(new Event("resize")));
+
+    expect(controller.state.position).toEqual({ x: 160, y: 110 });
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("hides a visible trigger button when the page scrolls", async () => {
+    const controller = renderController();
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowMouseup();
+    expect(controller.state.showBtn).toBe(true);
+
+    act(() => window.dispatchEvent(new Event("scroll")));
+
+    expect(controller.state.showBtn).toBe(false);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("updates text immediately for page and panel selections in select mode", async () => {
+    const controller = renderController({ triggerMode: "select" });
+    const pageParagraph = createParagraph("The library is open.");
+    const { host, shadow, wrapper } = createPanelTarget();
+    const panelParagraph = createParagraph(
+      "Panel selected word context.",
+      wrapper
+    );
+
+    Object.defineProperty(shadow, "getSelection", {
+      configurable: true,
+      value: () => currentSelection,
+    });
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.text).toBe("library");
+    expect(controller.state.textContext).toBe("The library is open.");
+    expect(controller.state.showBox).toBe(true);
+
+    currentSelection = makeSelection("selected", panelParagraph);
+    await dispatchPanelMouseup(panelParagraph, [
+      panelParagraph,
+      wrapper,
+      shadow,
+      host,
+      document.body,
+      document,
+      window,
+    ]);
+
+    expect(controller.state.text).toBe("selected");
+    expect(controller.state.textContext).toBe("Panel selected word context.");
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("opens the box immediately on double-click in dblclick mode", async () => {
+    const controller = renderController({ triggerMode: "dblclick" });
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowDblclick();
+
+    expect(controller.state.text).toBe("library");
+    expect(controller.state.textContext).toBe("The library is open.");
+    expect(controller.state.showBox).toBe(true);
+    expect(controller.state.showBtn).toBe(false);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("ignores plain mouseup selections in dblclick mode", async () => {
+    const controller = renderController({ triggerMode: "dblclick" });
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.text).toBe("");
+    expect(controller.state.showBox).toBe(false);
+    expect(controller.state.showBtn).toBe(false);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("positions the followed box above a selection near the viewport bottom", async () => {
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: 500,
+    });
+    const controller = renderController({
+      followSelection: true,
+      boxOffsetY: 10,
+      boxSize: { w: 320, h: 200 },
+    });
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph, {
+      left: 10,
+      right: 30,
+      top: 420,
+      bottom: 440,
+      width: 20,
+      height: 20,
+    });
+    await dispatchWindowMouseup();
+
+    expect(controller.setBoxPosition).toHaveBeenLastCalledWith({
+      x: 20,
+      // Selection top 420 - outer height (200 + TRANBOX_CHROME_HEIGHT 74) - boxOffsetY 10.
+      // Update this expectation when the constant in tranboxPosition.js changes.
+      y: 136,
+    });
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("clamps the followed box inside the viewport when neither side fits", async () => {
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: 500,
+    });
+    const controller = renderController({
+      followSelection: true,
+      boxOffsetY: 10,
+      boxSize: { w: 320, h: 480 },
+    });
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph, {
+      left: 10,
+      right: 30,
+      top: 100,
+      bottom: 120,
+      width: 20,
+      height: 20,
+    });
+    await dispatchWindowMouseup();
+
+    expect(controller.setBoxPosition).toHaveBeenLastCalledWith({
+      x: 20,
+      y: 0,
+    });
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("falls back to the viewport top when the followed box is taller than the viewport", async () => {
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: 500,
+    });
+    const controller = renderController({
+      followSelection: true,
+      boxOffsetY: 10,
+      boxSize: { w: 320, h: 600 },
+    });
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("library", pageParagraph, {
+      left: 10,
+      right: 30,
+      top: 420,
+      bottom: 440,
+      width: 20,
+      height: 20,
+    });
+    await dispatchWindowMouseup();
+
+    expect(controller.setBoxPosition).toHaveBeenLastCalledWith({
+      x: 20,
+      y: 0,
+    });
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("hides the button when the selected language is in skipLangs", async () => {
+    const controller = renderController({ skipLangs: ["zh"] });
+    const pageParagraph = createParagraph("The library is open.");
+
+    detectLangFast.mockResolvedValue("zh-CN");
+    currentSelection = makeSelection("这是一段中文文本", pageParagraph);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.selectedText).toBe("这是一段中文文本");
+    expect(controller.state.showBtn).toBe(false);
+    expect(controller.state.showBox).toBe(false);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("treats traditional Chinese as zh via normalization in skipLangs", async () => {
+    const controller = renderController({ skipLangs: ["zh"] });
+    const pageParagraph = createParagraph("The library is open.");
+
+    detectLangFast.mockResolvedValue("zh-TW");
+    currentSelection = makeSelection("這是一段繁體中文", pageParagraph);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.showBtn).toBe(false);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("shows the button when the selected language differs from the target", async () => {
+    const controller = renderController();
+    const pageParagraph = createParagraph("The library is open.");
+
+    detectLangFast.mockResolvedValue("en");
+    currentSelection = makeSelection("some english text here", pageParagraph);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.showBtn).toBe(true);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("suppresses the button when skipLangs includes the detected language", async () => {
+    const controller = renderController({ skipLangs: ["en"] });
+    const pageParagraph = createParagraph("The library is open.");
+
+    detectLangFast.mockResolvedValue("en");
+    currentSelection = makeSelection("some english text here", pageParagraph);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.showBtn).toBe(false);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("shows the button when skipLangs is empty and detected lang differs from toLang", async () => {
+    const controller = renderController({ skipLangs: [], toLang: "ja" });
+    const pageParagraph = createParagraph("The library is open.");
+
+    detectLangFast.mockResolvedValue("zh-CN");
+    currentSelection = makeSelection("这是一段中文文本", pageParagraph);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.showBtn).toBe(true);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("shows the button for Chinese when legacy settings omit skipLangs", async () => {
+    const controller = renderController({ toLang: "ja" });
+    const pageParagraph = createParagraph("The library is open.");
+
+    detectLangFast.mockResolvedValue("zh-CN");
+    currentSelection = makeSelection("这是一段中文文本", pageParagraph);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.showBtn).toBe(true);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("hides the button for pure-number selections of any length", async () => {
+    const controller = renderController();
+    const pageParagraph = createParagraph("The library is open.");
+
+    currentSelection = makeSelection("1234567890", pageParagraph);
+    await dispatchWindowMouseup();
+
+    expect(controller.state.showBtn).toBe(false);
+    expect(detectLangFast).not.toHaveBeenCalled();
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+
+  test("shows the button when language detection times out or fails", async () => {
+    const controller = renderController();
+    const pageParagraph = createParagraph("The library is open.");
+
+    detectLangFast.mockResolvedValue("");
+    currentSelection = makeSelection(
+      "some undetectable text here",
+      pageParagraph
+    );
+    await dispatchWindowMouseup();
+
+    expect(controller.state.showBtn).toBe(true);
+
+    act(() => {
+      controller.root.unmount();
+    });
+  });
+});
