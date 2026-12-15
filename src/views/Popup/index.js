@@ -44,6 +44,7 @@ import { usePopupPage } from "./usePopupPage";
 import usePopupPageHeight from "./usePopupPageHeight";
 import PopupTextPanel from "./PopupTextPanel";
 import { FEEDBACK_URL, PROJECT_URL } from "./supportLinks";
+import { isPdfTab } from "../../pdf/source";
 
 /**
  * Fit a newly opened separate window after measuring its rendered content.
@@ -509,6 +510,15 @@ export default function Popup() {
     window.close();
   }, []);
 
+  const currentPdf = isPdfTab(tab);
+  const openPdf = async () => {
+    const url = browser.runtime.getURL("pdf.html");
+    await browser.tabs.create({
+      url: currentPdf ? url + "#tab=" + tab.id : url,
+    });
+    window.close();
+  };
+
   const tabs = useMemo(
     () => [
       {
@@ -586,6 +596,16 @@ export default function Popup() {
             ))}
           </Tabs>
         </Header>
+        {browser?.tabs?.create && (
+          <Button
+            fullWidth
+            variant={currentPdf ? "contained" : "text"}
+            onClick={openPdf}
+            sx={{ textTransform: "none" }}
+          >
+            {i18n(currentPdf ? "popup_this_pdf" : "popup_pdf")} ↗
+          </Button>
+        )}
       </div>
       <div
         id="kt-popup-page-panel"
@@ -597,7 +617,9 @@ export default function Popup() {
       >
         {/* Page actions live as long as this document generation, including
             while the user visits text translation and an action settles. */}
-        {rule && setting ? (
+        {currentPdf ? (
+          <div className="kt-popup-empty">{tab.title || "PDF"}</div>
+        ) : rule && setting ? (
           <PopupCont
             key={generation}
             targetTab={tab}

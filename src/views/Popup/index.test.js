@@ -754,6 +754,32 @@ describe("Popup default view", () => {
     expect(readClipboardTextIfAllowed).not.toHaveBeenCalled();
   });
 
+  test("opens an arXiv PDF without a content script or copying signed URLs into history", async () => {
+    getCurTab.mockResolvedValue({
+      id: 52,
+      windowId: 1,
+      url: "https://arxiv.org/pdf/1706.03762?signature=private",
+    });
+    loadPopupData.mockResolvedValue(undefined);
+    const close = jest.spyOn(window, "close").mockImplementation(() => {});
+    browser.tabs.create = jest.fn().mockResolvedValue({});
+    browser.runtime = { getURL: (path) => "chrome-extension://test/" + path };
+    try {
+      await renderPopup("page");
+      const button = Array.from(document.getElementsByTagName("button")).find(
+        (b) => b.textContent.includes("popup_this_pdf")
+      );
+      await act(async () => button.click());
+      expect(browser.tabs.create).toHaveBeenCalledWith({
+        url: "chrome-extension://test/pdf.html#tab=52",
+      });
+    } finally {
+      close.mockRestore();
+      delete browser.tabs.create;
+      delete browser.runtime;
+    }
+  });
+
   test("temporary switching does not save or replace the configured default", async () => {
     await renderPopup("text");
     const pageTab = Array.from(container.querySelectorAll('[role="tab"]')).find(

@@ -1,4 +1,10 @@
 const labels = {
+  popup_pdf: ["PDF 翻译", "Translate PDF", "PDF 翻譯"],
+  popup_this_pdf: [
+    "打开当前 PDF 并对照翻译",
+    "Open this PDF in the bilingual reader",
+    "開啟目前 PDF 並對照翻譯",
+  ],
   popup_more_page: ["更多页面选项", "More page options", "更多頁面選項"],
   popup_auto_site: [
     "自动翻译本站",

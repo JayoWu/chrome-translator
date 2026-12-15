@@ -66,6 +66,9 @@ try {
 
   // Chrome/Edge 安装包同时提供本机助手及安装说明；其他目标不附带。
   await copyChatGPTPlanToExtension(target, targetDir);
+  if (target !== "web" && target !== "edge") {
+    await fs.copy("three_party/pdfjs", inDest("pdfjs"));
+  }
 
   // -----------------------------------------------------------------------
   // 场景 A: Chrome, Edge, Safari (标准扩展)

@@ -33,6 +33,7 @@ const extWebpack = (config, env) => {
   // 1. 定义扩展程序的多入口打包策略，避免多处散装注入
   config.entry = {
     popup: paths.appSrc + "/popup.js", // 扩展弹出页面
+    pdf: paths.appSrc + "/pdf.js",
     options: paths.appSrc + "/options.js", // 扩展设置页面
     background: paths.appSrc + "/background.js", // 扩展后台常驻脚本
     content: paths.appSrc + "/content.js", // 内容注入核心脚本
@@ -55,6 +56,13 @@ const extWebpack = (config, env) => {
 
   // 4. 重新注入为扩展程序定制的配置
   config.plugins.push(
+    new HtmlWebpackPlugin({
+      inject: true,
+      chunks: ["pdf"],
+      template: paths.appSrc + "/pdf/template.html",
+      filename: "pdf.html",
+      minify,
+    }),
     // 为设置页定制生成对应的 HTML
     new HtmlWebpackPlugin({
       inject: true,
