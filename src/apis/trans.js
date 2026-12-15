@@ -169,10 +169,9 @@ const buildHyMtGlossaryBlock = (glossary) => {
     .join("\n")}`;
 };
 
-const buildHyMtToneBlock = (tone) => {
+const buildToneBlock = (tone) => {
   const trimmed = String(tone || "").trim();
-  if (!trimmed) return "";
-  return `Note that the translation style must strictly conform to [${trimmed}].`;
+  return trimmed ? `Translation style: ${trimmed}` : "";
 };
 
 // 构建独立上下文信息块
@@ -197,10 +196,10 @@ const buildContextBlock = (context) => {
 };
 
 const TECHNICAL_TERM_POLICY =
-  "Keep standard technical terms, acronyms, model/product names, and code identifiers in their original form. Preserve ambiguous terms such as agent and token when they are used technically; translate them only when clearly used in an ordinary nontechnical sense. Judge only from the current source segments.";
+  "Keep technical names, acronyms, code, 3D Gaussians and 3D Gaussian Splatting verbatim. Preserve ambiguous terms such as agent and token when they are used technically. Translate ordinary uses. Copy placeholders exactly. Add no preface or warnings absent from the source.";
 
 const PAPER_TERM_POLICY =
-  "Translate as a scientific paper. Keep established AI, graphics, robotics and programming terms (3DGS, token, agent, Transformer), acronyms, model and method names, code, author names, citations and math in their original form. Copy {{KTT...}} placeholders exactly. Use only the supplied text.";
+  "Translate as a scientific paper. Keep technical terms (3DGS, token, agent, Transformer, 3D Gaussians, 3D Gaussian Splatting), acronyms, model and method names, code, author names, citations and math verbatim. Copy placeholders exactly. Add no preface or warnings absent from the source.";
 
 // 智能替换块级占位符：独立成行时展开或彻底抹除，行内时普通替换
 const renderBlockPlaceholder = (
@@ -274,7 +273,7 @@ const genUserPrompt = ({
       }
 
       const glossaryBlock = buildHyMtGlossaryBlock(glossary);
-      const toneBlock = buildHyMtToneBlock(tone);
+      const toneBlock = buildToneBlock(tone);
       const titleBlock = buildTitleBlock(title);
       const descriptionBlock = buildDescriptionBlock(description);
       const summaryBlock = buildSummaryBlock(summary);
@@ -372,7 +371,7 @@ const genUserPrompt = ({
   }
 
   const glossaryBlock = buildHyMtGlossaryBlock(glossary);
-  const toneBlock = buildHyMtToneBlock(tone);
+  const toneBlock = buildToneBlock(tone);
   const titleBlock = buildTitleBlock(title);
   const descriptionBlock = buildDescriptionBlock(description);
   const summaryBlock = buildSummaryBlock(summary);
@@ -2431,7 +2430,7 @@ export async function* handleTranslate(
       ...apiSetting,
       useBatchFetch: false,
       nobatchPrompt:
-        "Translate the passage faithfully. Keep all placeholders such as {{KTT0}} and {1} unchanged.",
+        "Translate only the source passage. Start directly with its translation. Preserve tags and placeholders such as {{KTT0}} and {1} exactly.",
       nobatchUserPrompt: defaultNobatchUserPromptConcise,
     };
   }

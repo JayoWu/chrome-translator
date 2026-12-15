@@ -57,6 +57,7 @@ import { getDocInfo } from "../libs/docInfo";
 import { protectTechnicalTerms } from "../libs/technicalTerms";
 
 const PROMPT_CACHE_SALT = "prompt-cache";
+const TECHNICAL_TERM_VERSION = "terms-v5";
 const PROMPT_CACHE_SCOPE_BATCH = "batch";
 const PROMPT_CACHE_SCOPE_NOBATCH = "nobatch";
 const PROMPT_CACHE_SCOPE_DICT = "dict";
@@ -137,16 +138,24 @@ function getPromptCacheFields(apiSetting = {}, promptScope, glossary = {}) {
   }
 
   fields.push(apiSetting.tone || "", apiSetting.aiTerms || "");
+  if (
+    promptScope === PROMPT_CACHE_SCOPE_BATCH ||
+    promptScope === PROMPT_CACHE_SCOPE_NOBATCH
+  ) {
+    fields.push("direct-translation-v1");
+  }
   if (apiSetting.apiType === OPT_TRANS_CHATGPT) {
     fields.push(
-      apiSetting.autoProtectTechnicalTerms !== false ? "terms-v2" : "false"
+      apiSetting.autoProtectTechnicalTerms !== false
+        ? TECHNICAL_TERM_VERSION
+        : "false"
     );
   }
   if (
     apiSetting.apiType === OPT_TRANS_OPENAI &&
     apiSetting.autoProtectTechnicalTerms
   ) {
-    fields.push("terms-v2");
+    fields.push(TECHNICAL_TERM_VERSION);
   }
   const glossaryEntries = Object.entries(glossary || {}).sort();
   if (glossaryEntries.length) {
@@ -823,10 +832,29 @@ export const apiTranslate = async ({
     ((apiSetting.apiType === OPT_TRANS_CHATGPT ||
       apiSetting.apiType === OPT_TRANS_OPENAI) &&
       apiSetting.autoProtectTechnicalTerms)
-      ? protectTechnicalTerms(text, { pdfPaper: apiSetting.pdfPaper })
+      ? protectTechnicalTerms(text, { pdfPaper: apiSetting.pdfPaper, toLang })
       : { text, restore: (value) => value };
   const requestText = technicalTermProtection.text;
-  const restoreTechnicalTerms = technicalTermProtection.restore;
+  // The old style instruction could leak into Chinese as a leading notice.
+  // Restrict the fallback to declarative English prose; real warnings,
+  // imperatives, UI strings and non-English sources keep their wording.
+  const directProse =
+    (priority === "article" || apiSetting.pdfPaper) &&
+    (apiSetting.apiType === OPT_TRANS_CHATGPT ||
+      apiSetting.apiType === OPT_TRANS_OPENAI) &&
+    (fromLang === "auto" || fromLang === "en") &&
+    /^zh-/.test(toLang) &&
+    /^(?:Each|Every|The|This|These|Our|We|A|An)\s/.test(text) &&
+    !/\b(?:note|notice|warning|important|caution|beware|remind|remember|observe|mind|careful|notably|pay attention)\b/i.test(
+      text
+    );
+  const restoreTranslation = (value, partial = false) => {
+    const restored = technicalTermProtection.restore(value);
+    if (!directProse || typeof restored !== "string") return restored;
+    if (partial && /^[请請](?:注(?:意[，,：:]?\s*)?)?$/.test(restored))
+      return "";
+    return restored.replace(/^[请請]注意[，,：:]\s*(?=\S)/, "");
+  };
   const protectedStreamHandler = onStreamChunk
     ? (chunk) => {
         let value = chunk?.text;
@@ -841,8 +869,8 @@ export const apiTranslate = async ({
         onStreamChunk({
           ...chunk,
           text: Array.isArray(value)
-            ? [restoreTechnicalTerms(value[0]), ...value.slice(1)]
-            : restoreTechnicalTerms(value),
+            ? [restoreTranslation(value[0]), ...value.slice(1)]
+            : restoreTranslation(value, chunk?.isComplete === false),
         });
       }
     : undefined;
@@ -1017,7 +1045,7 @@ export const apiTranslate = async ({
     trText = translation;
   }
 
-  trText = restoreTechnicalTerms(trText);
+  trText = restoreTranslation(trText);
 
   if (!trText) {
     throw new Error("translate api got empty trtext");

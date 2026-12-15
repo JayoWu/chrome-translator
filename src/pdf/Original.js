@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { fitOverlay } from "./typography";
 
 function bounds(block, scale) {
   return {
@@ -13,21 +14,7 @@ function bounds(block, scale) {
 const Overlay = memo(function Overlay({ block, scale, text, index, target }) {
   const box = useRef(null);
   useLayoutEffect(() => {
-    const el = box.current;
-    const height = (block.bottom - block.top) * scale;
-    let lo = 0,
-      hi = block.size * scale * 1.1;
-    for (let i = 0; i < 7; i++) {
-      const size = (lo + hi) / 2;
-      el.style.fontSize = size + "px";
-      if (
-        el.scrollHeight > Math.ceil(height) ||
-        el.scrollWidth > el.clientWidth
-      )
-        hi = size;
-      else lo = size;
-    }
-    el.style.fontSize = lo + "px";
+    fitOverlay(box.current, block, scale, target);
   }, [block, scale, text, target]);
   return (
     <div

@@ -33,6 +33,9 @@ test.each([true, false])(
     });
     expect(init.body).toContain("scientific paper");
     expect(init.body).toContain("3DGS, token, agent");
+    expect(init.body).toContain("3D Gaussians, 3D Gaussian Splatting");
+    expect(init.body).toContain("Add no preface");
+    expect(init.body).not.toContain("Note that the translation style");
     expect(init.body).not.toMatch(
       /secret title|private context|Preserve ambiguous terms/
     );
@@ -74,6 +77,7 @@ test("ChatGPT ignores custom destination, key, headers, body and request hook", 
   expect(JSON.stringify(init)).not.toContain("secret");
   const body = JSON.parse(init.body);
   expect(body.model).toBe("account-model");
+  expect(init.body).toContain("3D Gaussians and 3D Gaussian Splatting");
   expect(JSON.stringify(body)).not.toMatch(
     /historical|private page|private surrounding/
   );
@@ -113,6 +117,7 @@ test("ChatGPT omits the technical-term policy when automatic protection is disab
   expect(init.body).not.toContain(
     "Preserve ambiguous terms such as agent and token"
   );
+  expect(init.body).not.toContain("3D Gaussians");
 });
 
 test.each([OPT_TRANS_CHATGPT, OPT_TRANS_OPENAI])(
@@ -155,7 +160,9 @@ test.each([OPT_TRANS_CHATGPT, OPT_TRANS_OPENAI])(
     expect(opts.poolKey).toBe(setting.apiSlug);
     expect(request).toMatchObject({ stream: true, model: "gpt-5.6-luna" });
     const prompt = request.messages.at(-1).content;
-    expect(prompt).toContain("formal");
+    expect(prompt).toContain("Translation style: formal");
+    expect(init.body).not.toContain("Note that the translation style");
+    expect(request.messages[0].content).toContain("Start directly");
     expect(prompt).toContain("示例");
     expect(prompt).toContain("An <i1>example</i1>.");
     expect(prompt).not.toContain("JSON array");

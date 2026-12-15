@@ -106,6 +106,171 @@ function createPlainTextTranslator(rule = {}, setting = {}) {
 }
 
 describe("Translator rule styles", () => {
+  test.each([
+    {},
+    { scanAll: "true" },
+    {
+      autoScan: "false",
+      selector: ".readout, .tag, .seg-label, .timeline, p, figcaption",
+    },
+  ])(
+    "does not fight TweenGS's per-frame readout updates (%j)",
+    async (rule) => {
+      const frame = "Frozen at the midpoint of captured frames 30 and 31";
+      document.body.innerHTML = `
+      <main id="root">
+        <div class="player" data-player="bullet">
+          <div class="player-bar"><span class="seg-label">DNA-Rendering:</span></div>
+          <div class="stage"><canvas></canvas><div class="stage-labels"><span class="tag">TweenGS</span></div></div>
+          <div class="player-foot">
+            <div class="transport"><span class="readout">${frame}</span></div>
+            <div class="timeline">33 captured frames, all fitted</div>
+          </div>
+          <figcaption>Static caption inside the demo.</figcaption>
+        </div>
+        <p class="note">The frozen midpoints lie in fast motion.</p>
+        <p class="readout">An unrelated readout in the article.</p>
+      </main>`;
+      const translator = createTranslator({ fromLang: "auto", ...rule });
+      const readout = document.querySelector(".transport .readout");
+      const tick = async () => {
+        await flushAsync();
+        await flushAsync();
+        // The player checks the entire textContent on every video frame.
+        if (readout.textContent !== frame) {
+          readout.textContent = frame;
+          return 1;
+        }
+        return 0;
+      };
+      let resets = 0;
+      for (let i = 0; i < 4; i++) resets += await tick();
+      expect(resets).toBe(0);
+      const note = document.querySelector(".note .kiss-translator-wrapper");
+      expect(note).not.toBeNull();
+      expect(translator.previewRule().targets).not.toContain(readout);
+      readout.firstChild.data = "Paused at frame 30";
+      await flushAsync();
+      readout.textContent = frame;
+      document.querySelector(".stage-labels").innerHTML =
+        '<span class="tag">RetimeGS</span>';
+      document.querySelector(".timeline").textContent = "New frame count";
+      await flushAsync();
+      await flushAsync();
+      expect(document.querySelector(".note .kiss-translator-wrapper")).toBe(
+        note
+      );
+      expect(
+        document.querySelector(".player-foot .kiss-translator-wrapper")
+      ).toBeNull();
+      const prose = [
+        "Static caption inside the demo.",
+        "The frozen midpoints lie in fast motion.",
+        "An unrelated readout in the article.",
+      ];
+      expect(apiTranslate.mock.calls.map(([args]) => args.text).sort()).toEqual(
+        [...prose].sort()
+      );
+      expect(tryDetectLang.mock.calls.map(([text]) => text).sort()).toEqual(
+        [...prose].sort()
+      );
+    }
+  );
+
+  test("renders Chinese emphasis upright with natural spacing while retaining Latin variables and original italics", async () => {
+    document.body.innerHTML =
+      '<main id="root"><p>We use <i>motion correction</i> and <em>midpoint supervision</em> at time <i>t</i>.</p></main>';
+    apiTranslate.mockResolvedValueOnce({
+      isSame: false,
+      trText:
+        "我们引入了 <i1> 运动校正 </i1> ，并通过 <i2>中点监督</i2> 训练，时刻为 <i3>t</i3>。",
+    });
+    createTranslator({ hasRichText: "true" }, { newlineLength: 5 });
+    await flushAsync();
+    await flushAsync();
+    const inner = document.querySelector(`.${Translator.KISS_CLASS.inner}`);
+    expect(inner.textContent).toBe(
+      "我们引入了运动校正，并通过中点监督训练，时刻为 t。"
+    );
+    expect(
+      [...inner.querySelectorAll("[data-kt-emphasis]")].map(
+        (el) => el.textContent
+      )
+    ).toEqual(["运动校正", "中点监督"]);
+    expect(inner.querySelector("i:last-of-type").textContent).toBe("t");
+    expect(document.querySelector("p > i").outerHTML).toBe(
+      "<i>motion correction</i>"
+    );
+  });
+
+  test("arXiv metadata never reaches detection or translation, and can be enabled per site", async () => {
+    const location = jest
+      .spyOn(window, "location", "get")
+      .mockReturnValue(new URL("https://arxiv.org/abs/2308.04079"));
+    try {
+      document.body.innerHTML = `
+        <main id="root"><div id="abs">
+          <h1>3D Gaussian Splatting for Real-Time Radiance Field Rendering</h1>
+          <div class="authors"><a>Bernhard Kerbl</a>, <a>Thomas Leimkühler</a></div>
+          <blockquote>We represent the scene with 3D Gaussians.</blockquote>
+          <div class="metatable"><table>
+            <tr><td>Subjects:</td><td class="subjects">Graphics</td></tr>
+            <tr><td>Cite as:</td><td class="arxivid"><a>arXiv:2308.04079</a> [cs.GR]</td></tr>
+            <tr><td></td><td class="arxividv">or arXiv:2308.04079v1 for this version</td></tr>
+            <tr><td></td><td class="arxivdoi">arXiv-issued DOI</td></tr>
+            <tr><td>Journal reference:</td><td class="jref">ACM Transactions on Graphics</td></tr>
+          </table></div>
+        </div></main>`;
+      const translator = createTranslator({ fromLang: "auto" });
+      await flushAsync();
+      await flushAsync();
+      const skipped =
+        /Kerbl|Leimkühler|Cite as|arXiv|Journal reference|ACM Transactions/;
+      expect(
+        tryDetectLang.mock.calls.map(([text]) => text).join(" ")
+      ).not.toMatch(skipped);
+      const requested = apiTranslate.mock.calls.map(([args]) => args.text);
+      expect(requested).toEqual(
+        expect.arrayContaining([
+          "3D Gaussian Splatting for Real-Time Radiance Field Rendering",
+          "We represent the scene with 3D Gaussians.",
+          "Graphics",
+        ])
+      );
+      expect(requested.join(" ")).not.toMatch(skipped);
+      expect(
+        document.querySelector(".authors .kiss-translator-wrapper")
+      ).toBeNull();
+      translator.updateRule({ skipPaperMetadata: "false" });
+      await flushAsync();
+      await flushAsync();
+      expect(
+        apiTranslate.mock.calls.some(([args]) => args.text.includes("Kerbl"))
+      ).toBe(true);
+    } finally {
+      location.mockRestore();
+    }
+  });
+
+  test("keeps inline citations and unrelated author widgets, but skips marked bibliographies", () => {
+    document.body.innerHTML = `
+      <main id="root"><div id="abs">
+        <p class="authors" id="ordinary">Meet the authors</p>
+        <p id="prose">We build on <a style="display:inline" role="doc-biblioref">[1]</a>.</p>
+        <div class="ltx_authors">Alice Chen</div>
+        <section role="doc-bibliography"><p>Descendant reference</p></section>
+        <section class="ltx_bibliography"><p>Other reference</p></section>
+      </div></main>`;
+    const translator = createTranslator(
+      { transOpen: "false" },
+      { preInit: false }
+    );
+    expect(translator.previewRule().targets.map((node) => node.id)).toEqual([
+      "ordinary",
+      "prose",
+    ]);
+  });
+
   test("editor preview shares targets without modifying DOM or sending requests", () => {
     document.body.innerHTML =
       '<main id="root"><article><p id="a">First article text</p><p id="b" class="excluded">Ignored paragraph text</p></article></main>';

@@ -486,6 +486,7 @@ export const RU_I18N = {
   mousehover_bubble_api_helper: `Применяется только для подсказок; двуязычный режим по-прежнему использует правило текущей страницы.`,
   autoscan_alt: `Автосканирование`,
   scan_all_nodes: `Сканировать все узлы`,
+  skip_paper_metadata: `Пропускать авторов и библиографию при автосканировании`,
   shadowroot_alt: `Shadow DOM`,
   richtext_alt: `Форматированный текст`,
   transonly_alt: `Скрыть оригинал`,

@@ -89,6 +89,63 @@ function joinLines(a, b) {
   return a + " " + b;
 }
 
+const referencesHeading =
+  /^(?:\d+(?:\.\d+)*\.?\s+)?(?:references|bibliography|works cited|参考文献)\s*[:：]?$/i;
+const numberedEntry = /^\[\d+\]\s*\p{Lu}/u;
+const appendixHeading =
+  /^(?:[A-Z]\.?\s+)?(?:appendi(?:x|ces)\b|supplementary (?:material|information)\b|附录)/i;
+const authorName =
+  /^(?:\p{Lu}[\p{L}.'’-]*\s+){1,3}\p{Lu}[\p{L}.'’-]+[\d*†‡∗¹²³⁴]*$/u;
+
+function isByline(text) {
+  if (/[∗†@]/.test(text)) return true;
+  const names = text
+    .split(/,|\band\b|&/)
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return names.length > 0 && names.every((name) => authorName.test(name));
+}
+
+function isHangingEntry(first, next) {
+  const indent = (next.left - first.left) / first.size;
+  return (
+    indent >= 0.7 &&
+    indent <= 2.5 &&
+    /^\p{Lu}[^,]+,\s+\p{Lu}/u.test(first.text) &&
+    /\.\s+(?:19|20)\d{2}[a-z]?\./.test(first.text + " " + next.text)
+  );
+}
+
+// An unnumbered bibliography can continue on a new page without a heading.
+// Require repeated hanging indents with an author list and publication year.
+// Only remove the matched pairs, never the remaining body of a mixed page.
+function hangingReferences(blocks) {
+  const references = new Set();
+  let previous = -1;
+  for (let i = 1; i < blocks.length; i++) {
+    const first = blocks[i - 1];
+    const next = blocks[i];
+    if (
+      Math.abs(first.size - next.size) > first.size * 0.1 ||
+      Math.abs(next.top - first.bottom) > first.size * 0.6 ||
+      !isHangingEntry(first, next)
+    )
+      continue;
+    if (
+      previous === i - 2 &&
+      previous > 0 &&
+      Math.abs(first.left - blocks[previous - 1].left) < first.size * 0.4
+    ) {
+      references.add(blocks[previous - 1]);
+      references.add(blocks[previous]);
+      references.add(first);
+      references.add(next);
+    }
+    previous = i;
+  }
+  return references;
+}
+
 // Preserve the printed byline, figure labels and table cells on the canvas.
 // Only infer a byline when we can find both a title and a body boundary.
 function paperBlocks(blocks, viewport, number) {
@@ -107,19 +164,13 @@ function paperBlocks(blocks, viewport, number) {
           (/^(?:abstract\b|摘要|(?:fig(?:ure)?\.|figure)\s*\d|1\s+introduction)/i.test(
             b.text
           ) ||
-            (b.text.length > 140 && !/[∗†@]/.test(b.text)))
+            (b.text.length > 140 && !isByline(b.text)))
       )
       .sort((a, b) => a.top - b.top)[0];
   const hasByline =
     body &&
     blocks.some(
-      (b) =>
-        b.top > title.bottom &&
-        b.top < body.top &&
-        (/[∗†@]/.test(b.text) ||
-          /^(?:[\p{Lu}][\p{L}.-]+\s+){1,3}[\p{Lu}][\p{L}.-]+[\d,*]*$/u.test(
-            b.text
-          ))
+      (b) => b.top > title.bottom && b.top < body.top && isByline(b.text)
     );
   // Repeated numeric columns and their compact header are part of a table.
   const tableRows = new Set();
@@ -140,25 +191,44 @@ function paperBlocks(blocks, viewport, number) {
     )
       tableRows.add(header);
   });
-  const numberedEntry = /^\[\d+\]\s+[A-Z]/;
+  // A continuation page may have no heading. Require a citation signal as
+  // well as repeated labels, so numbered prose alone cannot hide a section.
+  const hanging = hangingReferences(blocks);
+  const entries = blocks.filter((b) => numberedEntry.test(b.text));
   const bibliography =
-    blocks.filter((b) => numberedEntry.test(b.text)).length >= 2;
+    entries.length >= 2 &&
+    entries.some((b) =>
+      /\b(?:(?:19|20)\d{2}\b|doi:|arXiv:|Proceedings of\b)/i.test(b.text)
+    );
   let inReferences = false,
+    referenceSize = 0,
     addressEnd = 0;
   return blocks.filter((b) => {
     const { text, top, left, right, size } = b;
     if (tableRows.has(b)) return false;
-    if (/^(?:references|bibliography|参考文献)$/i.test(text))
+    if (
+      referencesHeading.test(text) ||
+      (bibliography && numberedEntry.test(text))
+    ) {
       inReferences = true;
-    else if (
-      /^(?:[Aa]ppendix\b|APPENDIX\b|[A-Z]\.?\s+[A-Z]|附录)/.test(text) &&
-      size >= 10
-    )
-      inReferences = false;
-    else if (inReferences || (bibliography && numberedEntry.test(text))) {
-      inReferences = true;
+      referenceSize = numberedEntry.test(text) ? size : 0;
       return false;
     }
+    if (inReferences) {
+      // "A. Smith" in an entry is not an appendix heading.
+      if (
+        appendixHeading.test(text) ||
+        (referenceSize &&
+          size > referenceSize * 1.12 &&
+          /^[A-Z]\.?\s+[A-Z]/.test(text))
+      ) {
+        inReferences = false;
+      } else {
+        if (!referenceSize) referenceSize = size;
+        return false;
+      }
+    }
+    if (hanging.has(b)) return false;
     if (
       hasByline &&
       top > title.bottom &&
@@ -214,23 +284,43 @@ export function extractParagraphs(items, viewport, number) {
   for (const line of lines) {
     const { left, right, base, size, text } = line;
     const last = blocks.at(-1);
-    const starts = /^(?:[•●▪]|\[\d+\]\s|(?:\d+\.)+\d*\s)/.test(text);
+    const starts =
+      /^(?:[•●▪]|\[\d+\]\s|(?:\d+\.)+\d*\s)/.test(text) ||
+      referencesHeading.test(text) ||
+      appendixHeading.test(text);
     const gap = base - (prev?.base ?? 0);
+    // An indented opening line can end in the middle of a word ("Gaus-"
+    // / "sian"). Accept the return to the column margin only on line two,
+    // never a new paragraph stepping to the right or a hanging reference.
+    const indent = last && last.left - left;
+    const returnsToMargin =
+      indent >= size * 1.1 &&
+      indent <= size * 2.5 &&
+      last.bottom - last.top < size * 1.5 &&
+      gap < size * 1.48 &&
+      !/[.?!:。！？：]$/.test(prev.text) &&
+      (Math.abs(right - prev.right) < size ||
+        (right <= prev.right && /^[\p{Ll}\u3400-\u9fff]/u.test(text)));
     if (
       last &&
       !starts &&
+      !referencesHeading.test(prev.text) &&
       gap > size * 0.55 &&
       (gap < size * 1.48 ||
         (gap < size * 1.95 &&
           !/[.?!:。！？：]$/.test(prev.text) &&
           /^[\p{Ll}\u3400-\u9fff]/u.test(text))) &&
       Math.abs(size - prev.size) < size * 0.14 &&
-      (Math.abs(left - last.left) < size * 1.1 ||
+      (returnsToMargin ||
+        Math.abs(left - last.left) < size * 1.1 ||
         Math.abs(left + right - last.left - last.right) < size) &&
       prev.right - prev.left > size * 10 &&
       !/@/.test(text + prev.text) &&
+      // Preserve the indent even if the two lines happen to be centered.
+      !(number && isHangingEntry(last, line)) &&
       last.text.length + text.length < 1800
     ) {
+      if (returnsToMargin) last.indent = indent;
       last.text = joinLines(last.text, text);
       last.left = Math.min(last.left, left);
       last.right = Math.max(last.right, right);

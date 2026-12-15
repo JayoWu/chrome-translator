@@ -262,6 +262,18 @@ describe("Rules search navigation", () => {
     });
   });
 
+  test("shows the default paper filter for an existing global rule", () => {
+    const view = renderRules({
+      target: "skip_paper_metadata",
+      navigationKey: "paper",
+    });
+    const field = view.container.querySelector(
+      '#kt-rules-global-panel [name="skipPaperMetadata"]'
+    );
+    expect(field.value).toBe("true");
+    view.unmount();
+  });
+
   test("locates the global field after replacing an expanded personal editor", async () => {
     const view = renderRules();
     await openPersonalTab(view);

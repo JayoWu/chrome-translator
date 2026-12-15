@@ -192,6 +192,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
     hasRichText = "true", // 是否包含富文本
     hasShadowroot = "false", // 是否包含 Shadow Root
     scanAll = "false", // 是否扫描所有节点
+    skipPaperMetadata = "true",
     isPlainText = "false", // 是否启用 <pre> 纯文本翻译
     // transTiming = OPT_TIMING_PAGESCROLL,
     transTag = DEFAULT_TRANS_TAG, // 翻译结果容器标签 (span / font)
@@ -537,6 +538,22 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               </TextField>
             </Grid>
 
+            <Grid item xs={12} sm={12} md={6} lg={6}>
+              <TextField
+                select
+                size="small"
+                fullWidth
+                name="skipPaperMetadata"
+                value={skipPaperMetadata}
+                label={i18n("skip_paper_metadata")}
+                disabled={disabled}
+                onChange={handleChange}
+              >
+                {GlobalItem}
+                <MenuItem value={"false"}>{i18n("disable")}</MenuItem>
+                <MenuItem value={"true"}>{i18n("enable")}</MenuItem>
+              </TextField>
+            </Grid>
             {/* 是否以纯文本模式翻译 <pre> 内容 */}
             <Grid item xs={12} sm={12} md={6} lg={6}>
               <TextField

@@ -3,8 +3,6 @@
 // document/chat context and does not depend on model glossary compliance.
 
 const ALWAYS_PROTECTED_TERMS = [
-  "3D Gaussian Splatting",
-  "Gaussian Splatting",
   "Hugging Face",
   "Visual Studio Code",
   "Stable Diffusion",
@@ -46,6 +44,36 @@ const ALWAYS_PROTECTED_RE = new RegExp(
   "g"
 );
 
+// Protect the whole phrase before the identifier matcher can isolate "3D".
+// PDF line wraps and non-breaking spaces are common in paper titles.
+const GAUSSIAN_TERM_RE =
+  /(?<![A-Za-z0-9_])(?:(?:[234]D\s+)?Gaussian\s+Splatting|[234]D\s+Gaussians?)(?![A-Za-z0-9_])/gi;
+
+// Bare graphics primitives are count nouns. Keep common statistical
+// adjectives ("Gaussian noise", "Gaussian distribution") translatable.
+const GAUSSIAN_NOUN_RE =
+  /(?<![A-Za-z0-9_])(?:Gaussians|Gaussian(?=\s+(?:of|in|is|was|has|to|for|with|at|on|from|and|or)\b|[.,;:!?)]|$))(?![A-Za-z0-9_])/g;
+
+// Keep quantities readable to the model. HTML serialization can turn a
+// non-breaking space into "&nbsp;", and dB alone looks like a code identifier.
+const GAP = String.raw`(?:[ \t\u00a0\u2009\u202f]|&(?:nbsp|#160|#x[aA]0);)*`;
+const QUANTITY = String.raw`(?<![\w./])([+−-]?\d+(?:,\d{3})*(?:\.\d+)?)${GAP}(dB(?:m|FS)?|fps|FPS|[kMG]?Hz|[KMGT]i?B|[munµμ]?s|[cmnuµμ]?m|px)(?![\w/])`;
+const QUANTITY_RE = new RegExp(QUANTITY, "g");
+const CHINESE_QUANTITY_RE = new RegExp(
+  String.raw`(?:(?<=\p{Script=Han})${GAP})?${QUANTITY}(?:${GAP}(?=\p{Script=Han}))?`,
+  "gu"
+);
+
+function formatQuantities(text) {
+  return text.replace(CHINESE_QUANTITY_RE, (match, number, unit, offset) => {
+    const left = /\p{Script=Han}/u.test(text[offset - 1]) ? " " : "";
+    const right = /\p{Script=Han}/u.test(text[offset + match.length])
+      ? " "
+      : "";
+    return left + number + "\u00a0" + unit + right;
+  });
+}
+
 // High-confidence shapes: mixed letters/numbers (3DGS, GPT-5.6), internal
 // capitals (useEffect, PyTorch), and code-like identifiers (api_key, foo.bar).
 const TECHNICAL_SHAPE_RE =
@@ -84,7 +112,12 @@ function collectMatches(text, regex, matches) {
         isProseCompound(match))
     )
       continue;
-    matches.push({ start: match.index, end: regex.lastIndex, value: match[0] });
+    matches.push({
+      start: match.index,
+      end: regex.lastIndex,
+      value: regex === QUANTITY_RE ? match[1] + " " + match[2] : match[0],
+      quantity: regex === QUANTITY_RE,
+    });
     if (match[0].length === 0) regex.lastIndex += 1;
   }
 }
@@ -103,24 +136,35 @@ function getPlaceholderPrefix(text) {
  * Protect technical terms in one source segment and return a restoration
  * function for complete or streaming translations.
  */
-export function protectTechnicalTerms(input, { pdfPaper = false } = {}) {
+export function protectTechnicalTerms(
+  input,
+  { pdfPaper = false, toLang = "" } = {}
+) {
   const source = String(input ?? "");
   if (!source) return { text: source, terms: [], restore: (value) => value };
 
   const matches = [];
   // Literal paper terminology only. Web prose keeps its prompt-based policy.
   if (pdfPaper) collectMatches(source, /\btokens?\b/gi, matches);
+  collectMatches(source, GAUSSIAN_TERM_RE, matches);
+  const chinese = /^zh(?:-|$)/i.test(toLang);
+  if (chinese) {
+    collectMatches(source, GAUSSIAN_NOUN_RE, matches);
+    collectMatches(source, QUANTITY_RE, matches);
+  }
   collectMatches(source, ALWAYS_PROTECTED_RE, matches);
   collectMatches(source, TECHNICAL_SHAPE_RE, matches);
 
-  // Prefer the longest candidate at the same position, then discard overlaps.
+  // Prefer longer matches. A label such as "Title:3D Gaussian Splatting"
+  // can look like a single identifier ending inside the named phrase.
   matches.sort((a, b) => a.start - b.start || b.end - a.end);
   const accepted = [];
   for (const candidate of matches) {
-    if (
-      accepted.length &&
-      candidate.start < accepted[accepted.length - 1].end
-    ) {
+    const previous = accepted.at(-1);
+    if (previous && candidate.start < previous.end) {
+      if (candidate.end > previous.end && /\s/.test(candidate.value)) {
+        accepted[accepted.length - 1] = candidate;
+      }
       continue;
     }
     accepted.push(candidate);
@@ -130,14 +174,27 @@ export function protectTechnicalTerms(input, { pdfPaper = false } = {}) {
   }
 
   const prefix = getPlaceholderPrefix(source);
-  const terms = accepted.map(({ value }) => value);
+  const terms = [];
+  let hasQuantities = false;
   let cursor = 0;
   let protectedText = "";
-  accepted.forEach((match, index) => {
-    protectedText +=
-      source.slice(cursor, match.start) + `{{${prefix}${index}}}`;
-    cursor = match.end;
-  });
+  for (const { start, end, value, quantity } of accepted) {
+    protectedText += source.slice(cursor, start);
+    cursor = end;
+    if (quantity) {
+      hasQuantities = true;
+      protectedText += value;
+      continue;
+    }
+    protectedText += `{{${prefix}${terms.length}}}`;
+    // Preserve the established full phrase "3D Gaussians". In Chinese prose
+    // the standalone noun and TweenGS's 4D primitives use the singular.
+    if (chinese && /^(?:4D\s+)?Gaussians$/i.test(value)) {
+      terms.push(value.slice(0, -1));
+    } else {
+      terms.push(value);
+    }
+  }
   protectedText += source.slice(cursor);
 
   const placeholderRe = new RegExp(
@@ -146,7 +203,8 @@ export function protectTechnicalTerms(input, { pdfPaper = false } = {}) {
   );
   const restore = (value) => {
     if (typeof value !== "string") return value;
-    return value.replace(placeholderRe, (placeholder, rawIndex) => {
+    const formatted = hasQuantities ? formatQuantities(value) : value;
+    return formatted.replace(placeholderRe, (placeholder, rawIndex) => {
       const term = terms[Number(rawIndex)];
       return term === undefined ? placeholder : term;
     });

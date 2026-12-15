@@ -308,8 +308,8 @@ describe("Batch Translation Protocols & Custom Batch User Prompt", () => {
     });
   });
 
-  describe("Hy-MT Glossary & Tone Conditional Pre-injection", () => {
-    test("injects glossary and tone using Hy-MT format when not referenced in batch template, drops context", async () => {
+  describe("Glossary and tone constraints", () => {
+    test("injects the glossary and a compact style label without context", async () => {
       const texts = ["Use token in pipeline."];
       const [, reqInit] = await genTransReq({
         apiType: OPT_TRANS_OPENAI,
@@ -338,10 +338,8 @@ describe("Batch Translation Protocols & Custom Batch User Prompt", () => {
       expect(userMessage.content).toContain(
         "Reference the following translations:\ntoken translates to 令牌\npipeline translates to 管线"
       );
-      // 包含 Hy-MT 范式的前置 Tone
-      expect(userMessage.content).toContain(
-        "Note that the translation style must strictly conform to [formal]."
-      );
+      // Style is metadata, not a sentence to translate.
+      expect(userMessage.content).toContain("Translation style: formal");
       // 上下文被丢弃，不包含 Title
       expect(userMessage.content).not.toContain("Secret Page");
       // 待翻译片段包含在内
@@ -372,9 +370,7 @@ describe("Batch Translation Protocols & Custom Batch User Prompt", () => {
       const userMessage = body.messages.find((m) => m.role === "user");
 
       expect(userMessage.content).not.toContain("Reference the following");
-      expect(userMessage.content).not.toContain(
-        "translation style must strictly"
-      );
+      expect(userMessage.content).not.toContain("Translation style:");
       expect(userMessage.content).toBe(
         `Translate each numbered line below into zh-CN. Maintain the exact "{id} | {translation}" format for each line. Preserve all HTML-like tags, and keep <br> for internal newlines. Output ONLY the translated result without any additional explanation:\n0 | Hello world`
       );
@@ -404,9 +400,7 @@ describe("Batch Translation Protocols & Custom Batch User Prompt", () => {
       expect(userMessage.content).toContain(
         "Reference the following translations:\ntoken translates to 安全令牌"
       );
-      expect(userMessage.content).toContain(
-        "Note that the translation style must strictly conform to [casual]."
-      );
+      expect(userMessage.content).toContain("Translation style: casual");
       expect(userMessage.content).toContain("Enter your token.");
     });
 
@@ -524,7 +518,7 @@ describe("Batch Translation Protocols & Custom Batch User Prompt", () => {
 
       expect(userMessage.content).not.toContain("Context:");
       expect(userMessage.content).not.toContain("Reference the following");
-      expect(userMessage.content).not.toContain("Note that the translation");
+      expect(userMessage.content).not.toContain("Translation style:");
       expect(userMessage.content).toBe(
         `Translate the text within each <t id="..."> tag below into zh-CN. Maintain the exact <t id="..."> tag structure and id attributes. Preserve all internal HTML-like tags. Output ONLY the translated XML result without any additional explanation:\n<root>\n  <t id="0">Hello world</t>\n</root>`
       );
@@ -560,9 +554,7 @@ describe("Batch Translation Protocols & Custom Batch User Prompt", () => {
       expect(userMessage.content).toContain(
         "Reference the following translations:\nworld translates to 世界"
       );
-      expect(userMessage.content).toContain(
-        "Note that the translation style must strictly conform to [formal]."
-      );
+      expect(userMessage.content).toContain("Translation style: formal");
       expect(userMessage.content).toContain('<t id="0">Hello world</t>');
     });
 
@@ -594,7 +586,7 @@ describe("Batch Translation Protocols & Custom Batch User Prompt", () => {
       expect(userMessage.content).not.toContain("Summary:");
       expect(userMessage.content).not.toContain("Context:");
       expect(userMessage.content).not.toContain("Reference the following");
-      expect(userMessage.content).not.toContain("Note that the translation");
+      expect(userMessage.content).not.toContain("Translation style:");
       expect(userMessage.content).toBe(
         `Translate the text field of each object in the JSON array below into zh-CN. Keep the id unchanged and output a raw JSON array. Output ONLY the translated JSON result without any additional explanation:\n${JSON.stringify(
           [{ id: 0, text: "Hello world" }]
@@ -630,9 +622,7 @@ describe("Batch Translation Protocols & Custom Batch User Prompt", () => {
       expect(userMessage.content).toContain(
         "Reference the following translations:\nAlpha translates to 阿尔法"
       );
-      expect(userMessage.content).toContain(
-        "Note that the translation style must strictly conform to [casual]."
-      );
+      expect(userMessage.content).toContain("Translation style: casual");
       expect(userMessage.content).toContain(
         JSON.stringify([{ id: 0, text: "Alpha" }])
       );

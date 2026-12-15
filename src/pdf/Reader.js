@@ -484,7 +484,9 @@ function Workspace({ doc, name, first, apis, rule }) {
             : !sheet
               ? "排版中…"
               : !sheet.blocks.length
-                ? "本页无可译文字，扫描件需 OCR"
+                ? sheet.content.items.some((item) => item.str?.trim())
+                  ? "本页无需翻译，保留原文"
+                  : "本页无可提取文字，扫描件需 OCR"
                 : translated + "/" + sheet.blocks.length + " 段已译"}
         </span>
         <span className="spacer" />

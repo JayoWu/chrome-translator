@@ -17,11 +17,19 @@ This project is developed on top of [fishjar/kiss-translator](https://github.com
 - Microsoft, Google, DeepL, OpenAI-compatible APIs, and other providers, with batching and streaming.
 - A visual website rule editor and configuration sync through WebDAV, Gist, or a self-hosted Worker.
 
+## Reading papers on the web
+
+Auto-scan skips arXiv author lists, citation details, DOIs, journal references and explicitly marked bibliographies by default. Titles, abstracts and prose with inline citations remain eligible. Under site rules, turn off “Skip paper authors and references during auto-scan” to include these fields. Manual selectors, Scan All Nodes and plain-text mode bypass this filter.
+
+ChatGPT plan translation enables “Automatically preserve technical terms” by default. OpenAI API users can enable it in their provider settings. Chinese translations preserve `3D Gaussians`, `3D Gaussian Splatting` and `4D Gaussian Splatting`. Standalone `Gaussians` and `4D Gaussians` become `Gaussian` and `4D Gaussian`. The model interprets ambiguous words such as `agent` and `token` from the supplied text.
+
 ## Reading PDFs
 
 Open a PDF in Chrome and choose the PDF action in the extension. You can also drop a local file into the reader or paste a direct PDF URL. If the site requires login, download the file first.
 
 The original and translation scroll together. Choose a provider and target language, then translate the current page or the whole document. The reader prioritizes the page in view. Untranslated areas keep the original text. Click translated text for a larger bilingual view.
+
+The PDF reader uses layout cues to identify bylines and references separately from website rules. It skips pages with no remaining text to translate and keeps prose and appendices on mixed pages. Unusual layouts can cause missed or incorrect matches.
 
 The bundled [PDF.js](three_party/pdfjs/README.md) parses files locally. Translation sends the selected text to your provider without the PDF file or conversation history. The reader preserves terms such as `3DGS` and `token` and keeps figures, author names and equations in place where possible. Export completed translations as bilingual text or print a reflowed copy before closing the reader.
 

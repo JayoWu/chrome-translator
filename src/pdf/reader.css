@@ -241,6 +241,24 @@ canvas {
   font-family: "Times New Roman", "Noto Serif CJK SC", "Microsoft YaHei", serif;
   line-height: 1.16;
 }
+.overlay[lang|="zh"],
+article p[lang|="zh"],
+.printDocument p[lang|="zh"] {
+  font-family:
+    "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC",
+    sans-serif;
+  font-style: normal;
+  font-synthesis: none;
+  line-break: strict;
+  text-wrap: pretty;
+}
+.overlay[lang="zh-TW"],
+article p[lang="zh-TW"],
+.printDocument p[lang="zh-TW"] {
+  font-family:
+    "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC",
+    sans-serif;
+}
 .highlight {
   position: absolute;
   pointer-events: none;

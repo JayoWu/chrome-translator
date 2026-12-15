@@ -647,6 +647,7 @@ describe("apiTranslate prompt queue isolation", () => {
         "batch prompt A",
         "technical",
         "API,接口",
+        "direct-translation-v1",
         JSON.stringify(Object.entries(glossary).sort()),
       ].join("\n"),
       "prompt-cache"
@@ -898,7 +899,7 @@ describe("apiTranslate prompt queue isolation", () => {
     ).toEqual([text, text, "{{KTT0}} and {{KTT1}}", text]);
     const signatures = mockGetCacheDigest.mock.calls.map(([key]) => key);
     expect(new Set(signatures).size).toBe(4);
-    expect(signatures[2]).toContain("terms-v2");
+    expect(signatures[2]).toContain("terms-v5");
   });
 
   test("starts visible long ChatGPT paragraphs independently and streams readable terms", async () => {
@@ -937,6 +938,134 @@ describe("apiTranslate prompt queue isolation", () => {
       ["通过 CUDA 渲染。", "en"],
     ]);
     expect(result.trText).toBe("通过 CUDA 渲染。");
+  });
+
+  test("keeps measurements together in streaming and final Chinese translations", async () => {
+    const onStreamChunk = jest.fn();
+    const addTask = jest.fn(async (payload, options) => {
+      expect(payload).toContain("recovers 0.99 dB of the 2.53 dB");
+      options.onStreamChunk({ text: "恢复了2.53  dB中的", isComplete: false });
+      return ["恢复了2.53 dB中的0.99dB。", "en"];
+    });
+    getBatchQueue.mockReturnValueOnce({ addTask });
+    const result = await apiTranslate({
+      text:
+        "Motion correction recovers 0.99&nbsp;dB of the 2.53&nbsp;dB. " +
+        "A new view. ".repeat(32),
+      fromLang: "en",
+      toLang: "zh-CN",
+      priority: "viewport",
+      textFormat: "html",
+      apiSetting: DEFAULT_API_LIST.find(
+        (api) => api.apiType === OPT_TRANS_CHATGPT
+      ),
+      onStreamChunk,
+      useCache: false,
+    });
+    expect(onStreamChunk.mock.calls[0][0].text).toBe(
+      "恢复了 2.53\u00a0dB 中的"
+    );
+    expect(result.trText).toBe("恢复了 2.53\u00a0dB 中的 0.99\u00a0dB。");
+  });
+
+  test("removes a spurious notice from streamed and final Chinese prose while restoring 4D terms", async () => {
+    const onStreamChunk = jest.fn();
+    const addTask = jest.fn(async (payload, options) => {
+      expect(payload).toContain(
+        "Each camera records frames. The trained {{KTT0}} render any viewpoint."
+      );
+      for (const text of [
+        "请注",
+        "请注意，",
+        "请注意，每台相机记录帧。训练好的 {{KTT0}}",
+      ]) {
+        options.onStreamChunk({ text, isComplete: false });
+      }
+      return [
+        "请注意，每台相机记录帧。训练好的 {{KTT0}} 可以渲染任意视角。",
+        "en",
+      ];
+    });
+    getBatchQueue.mockReturnValueOnce({ addTask });
+    const result = await apiTranslate({
+      text:
+        "Each camera records frames. The trained Gaussians render any viewpoint. " +
+        "A new view. ".repeat(32),
+      fromLang: "en",
+      toLang: "zh-CN",
+      priority: "viewport",
+      textFormat: "html",
+      apiSetting: DEFAULT_API_LIST.find(
+        (api) => api.apiType === OPT_TRANS_CHATGPT
+      ),
+      onStreamChunk,
+      useCache: false,
+    });
+    expect(onStreamChunk.mock.calls.map(([chunk]) => chunk.text)).toEqual([
+      "",
+      "",
+      "每台相机记录帧。训练好的 Gaussian",
+    ]);
+    expect(result.trText).toBe(
+      "每台相机记录帧。训练好的 Gaussian 可以渲染任意视角。"
+    );
+  });
+
+  test.each([
+    "Please note that cameras sample discrete frames.",
+    "We note that the camera has limits.",
+    "The following warning applies.",
+  ])("keeps a genuine warning in %s", async (text) => {
+    const trText = "请注意，摄像机存在限制。";
+    getBatchQueue.mockReturnValueOnce({
+      addTask: jest.fn().mockResolvedValue([trText, "en"]),
+    });
+    const result = await apiTranslate({
+      text,
+      fromLang: "en",
+      toLang: "zh-CN",
+      priority: "article",
+      apiSetting: DEFAULT_API_LIST.find(
+        (api) => api.apiType === OPT_TRANS_CHATGPT
+      ),
+      useCache: false,
+    });
+    expect(result.trText).toBe(trText);
+  });
+
+  test("keeps the entire 3D Gaussians phrase through article streaming", async () => {
+    const addTask = jest.fn(async (payload, options) => {
+      expect(payload).toContain("We represent the scene with {{KTT0}}.");
+      expect(payload).not.toContain("Gaussians");
+      expect(options.apiSetting.useContext).toBe(false);
+      options.onStreamChunk({
+        id: 0,
+        text: "用 {{KTT0}} 表示场景",
+        isComplete: false,
+      });
+      return ["用 {{KTT0}} 表示场景。", "en"];
+    });
+    getBatchQueue.mockReturnValueOnce({ addTask });
+    const onStreamChunk = jest.fn();
+    const result = await apiTranslate({
+      text:
+        "We represent the scene with 3D Gaussians. " +
+        "Rendering a new view. ".repeat(18),
+      priority: "viewport",
+      textFormat: "html",
+      fromLang: "en",
+      toLang: "zh-CN",
+      apiSetting: DEFAULT_API_LIST.find(
+        (api) => api.apiType === OPT_TRANS_CHATGPT
+      ),
+      onStreamChunk,
+      useCache: false,
+    });
+    expect(addTask).toHaveBeenCalledTimes(1);
+    expect(onStreamChunk.mock.calls[0][0].text).toBe(
+      "用 3D Gaussians 表示场景"
+    );
+    expect(result.trText).toBe("用 3D Gaussians 表示场景。");
   });
 
   test("hard-protects fixed terms while leaving agent and token to ChatGPT", async () => {

@@ -59,7 +59,12 @@ import { injectInternalCss } from "./injector";
 import { isExt } from "./client";
 import { sendBgMsg } from "./msg";
 import { getDocInfo } from "./docInfo";
-import { isInNonContent, visitTranslationTargets } from "./translationTargets";
+import {
+  isInNonContent,
+  paperIgnoreSelector,
+  PLAYER_UI_SELECTOR,
+  visitTranslationTargets,
+} from "./translationTargets";
 import { normalizeRuleApi } from "./apiSelection";
 import { isSameStorageValue } from "./storageEquality";
 
@@ -71,6 +76,41 @@ import { isSameStorageValue } from "./storageEquality";
 const touchTranslationOwners = new WeakMap();
 const usesOpenAITextFormatting = ({ apiType, useStream }) =>
   apiType === OPT_TRANS_CHATGPT || (apiType === OPT_TRANS_OPENAI && useStream);
+
+// English emphasis often comes back surrounded by spaces. Only trim at
+// Chinese text boundaries, leaving Latin words, math, links and code intact.
+function formatChineseEmphasis(inner) {
+  for (const el of inner.querySelectorAll("i, em")) {
+    if (
+      el.closest("code, pre, math, .math, a, ." + Translator.KISS_CLASS.term) ||
+      el.childNodes.length !== 1 ||
+      el.firstChild.nodeType !== Node.TEXT_NODE ||
+      !/\p{Script=Han}/u.test(el.textContent)
+    )
+      continue;
+    el.dataset.ktEmphasis = "";
+    const prev = el.previousSibling;
+    const next = el.nextSibling;
+    const text = el.textContent.trim();
+    if (
+      prev?.nodeType === Node.TEXT_NODE &&
+      /^\p{Script=Han}/u.test(text) &&
+      /[\p{Script=Han}，。；：、（「《] *$/u.test(prev.data)
+    ) {
+      prev.data = prev.data.trimEnd();
+      el.firstChild.data = el.firstChild.data.trimStart();
+    }
+    if (
+      next?.nodeType === Node.TEXT_NODE &&
+      /\p{Script=Han}$/u.test(text) &&
+      /^ *[\p{Script=Han}，。；：、）！？」》]/u.test(next.data)
+    ) {
+      next.data = next.data.trimStart();
+      el.lastChild.data = el.lastChild.data.trimEnd();
+    }
+  }
+}
+
 const inViewport = (rect) =>
   rect &&
   rect.bottom > 0 &&
@@ -359,6 +399,7 @@ export class Translator {
   video, wbr, .notranslate, [contenteditable='true'], [translate='no']`;
 
   #setting; // 设置选项
+  #paperSelector = paperIgnoreSelector(window.location.hostname);
   #rule; // 规则
   #isInitialized = false; // 初始化状态
   #editorPaused = false;
@@ -708,17 +749,19 @@ export class Translator {
   }
 
   #getIgnoreSelector(rule) {
+    const selectors = [Translator.KISS_IGNORE_SELECTOR, PLAYER_UI_SELECTOR];
     if (
       rule.scanAll === "true" ||
       rule.isPlainText === true ||
       rule.isPlainText === "true"
     ) {
-      return Translator.KISS_IGNORE_SELECTOR;
+      return selectors.join(", ");
     }
 
-    const selectors = [Translator.KISS_IGNORE_SELECTOR];
     if (rule.autoScan !== "false") {
       selectors.push(Translator.BUILTIN_IGNORE_SELECTOR);
+      if (rule.skipPaperMetadata !== "false")
+        selectors.push(this.#paperSelector);
     }
 
     const userSelector = rule.ignoreSelector?.trim();
@@ -1254,11 +1297,10 @@ export class Translator {
   // 创建样式
   #createTextStyles() {
     const [textClass, builtins] = genTextClass(this.#setting.customStyles);
-    // A hidden break means translation-only mode. Keep the site's own
-    // typography there, for inline text and for custom translation styles.
+    // Scope paragraph layout to the default, visibly bilingual translation.
     const block = `.${Translator.KISS_CLASS.warpper}:has(> br:not([hidden]))`;
     const inner = `.${Translator.KISS_CLASS.inner}.${textClass[OPT_STYLE_NONE]}`;
-    const paragraph = `:where(p, li, dd, blockquote) > ${block}:has(> ${inner})`;
+    const paragraph = `:where(p, li, dd, blockquote, figcaption) > ${block}:has(> ${inner})`;
     const bilingual = `
       ${block} > ${inner} {
         line-height: 1.75;
@@ -1267,6 +1309,18 @@ export class Translator {
       }
       ${paragraph} { display: block; margin-block: .35em; }
       ${paragraph} > br { display: none; }
+      ${paragraph}:has(> ${inner}[lang|="zh"]) {
+        text-align: start;
+        text-justify: auto;
+        word-spacing: normal;
+      }
+      ${paragraph} > ${inner}[lang="zh-CN"] {
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      }
+      ${inner}[lang|="zh"] [data-kt-emphasis] {
+        font-style: normal;
+        font-weight: 600;
+      }
     `;
     injectGlobal(bilingual);
     const textStyles = builtins + bilingual;
@@ -2441,6 +2495,8 @@ export class Translator {
 
   // “脏容器”队列
   #queueForRescan(target) {
+    // A frame tick should not schedule an idle scan or invalidate hover units.
+    if (target?.closest?.(PLAYER_UI_SELECTOR)) return;
     this.#rescanQueue.add(target);
     if (!this.#isQueueProcessing) {
       this.#isQueueProcessing = true;
@@ -3669,6 +3725,14 @@ export class Translator {
           );
           if (separator) separator.hidden = hideOrigin;
           inner.innerHTML = trustedHTML;
+          if (
+            toLang.startsWith("zh") &&
+            placeholderMap.size &&
+            textStyle === OPT_STYLE_NONE &&
+            !textExtStyle?.trim()
+          ) {
+            formatChineseEmphasis(inner);
+          }
           if (!options.touch) wrapper.dataset.ktProgress = "done";
 
           let originalWrapper = null;
@@ -5295,6 +5359,7 @@ overflow-wrap: anywhere !important;`;
           key === "hasShadowroot" ||
           key === "rootsSelector" ||
           key === "scanAll" ||
+          key === "skipPaperMetadata" ||
           key === "isPlainText"
         ) {
           needsRescan = true;

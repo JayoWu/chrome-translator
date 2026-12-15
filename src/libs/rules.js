@@ -179,6 +179,7 @@ export const mergeRules = (baseRule, overrideRule) => {
     "hasRichText",
     "hasShadowroot",
     "scanAll",
+    "skipPaperMetadata",
     "isPlainText",
     "transTag",
     "transTitle",
@@ -361,6 +362,7 @@ export const checkRules = (rules) => {
         hasRichText,
         hasShadowroot,
         scanAll,
+        skipPaperMetadata,
         isPlainText,
         transTag,
         transTitle,
@@ -433,6 +435,12 @@ export const checkRules = (rules) => {
         hasRichText: matchValue([GLOBAL_KEY, "true", "false"], hasRichText),
         hasShadowroot: matchValue([GLOBAL_KEY, "true", "false"], hasShadowroot),
         scanAll: matchValue([GLOBAL_KEY, "true", "false"], scanAll),
+        skipPaperMetadata: matchValue(
+          pattern.trim() === GLOBAL_KEY
+            ? ["true", "false"]
+            : [GLOBAL_KEY, "true", "false"],
+          skipPaperMetadata
+        ),
         isPlainText: matchValue([GLOBAL_KEY, "true", "false"], isPlainText),
         transTag: matchValue([GLOBAL_KEY, "span", "font"], transTag),
         transTitle: matchValue([GLOBAL_KEY, "true", "false"], transTitle),

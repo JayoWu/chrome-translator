@@ -7065,6 +7065,15 @@ export const I18N = {
     tr: `Otomatik Tara`,
     vi: "Tự động quét",
   },
+  skip_paper_metadata: {
+    zh: `自动扫描时跳过论文作者和参考文献`,
+    en: `Skip paper authors and references during auto-scan`,
+    zh_TW: `自動掃描時略過論文作者和參考文獻`,
+    ja: `自動スキャン時に論文の著者と参考文献を除外`,
+    ko: `자동 스캔 시 논문 저자 및 참고 문헌 건너뛰기`,
+    tr: `Otomatik taramada makale yazarlarını ve kaynakçayı atla`,
+    vi: `Bỏ qua tác giả và tài liệu tham khảo khi tự động quét`,
+  },
   scan_all_nodes: {
     zh: `扫描全部节点`,
     en: `Scan All Nodes`,

@@ -63,6 +63,7 @@ export const SETTINGS_SEARCH_KEYS = {
     "has_rich_text",
     "has_shadowroot",
     "scan_all_nodes",
+    "skip_paper_metadata",
     "plain_text_translate",
     "show_only_translations",
     "trans_order",

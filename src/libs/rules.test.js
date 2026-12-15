@@ -1,4 +1,4 @@
-import { checkRules, matchRule, saveRule } from "./rules";
+import { checkRules, deriveRuleContext, matchRule, saveRule } from "./rules";
 import { getDisabledSubRules, getRulesWithDefault, saveEdit } from "./storage";
 import { loadOrFetchSubRules } from "./subRules";
 import { GLOBLA_RULE } from "../config/rules";
@@ -43,6 +43,25 @@ jest.mock("./detect", () => ({
 
 test("uses Microsoft as the default webpage translator", () => {
   expect(GLOBLA_RULE.apiSlug).toBe(OPT_TRANS_MICROSOFT);
+});
+
+test("legacy rules skip paper metadata by default and allow a site override", () => {
+  const personalRules = checkRules([
+    { pattern: "*" },
+    { pattern: "arxiv.org", skipPaperMetadata: "false" },
+    { pattern: "other.example" },
+  ]);
+  expect(personalRules.map((rule) => rule.skipPaperMetadata)).toEqual([
+    "true",
+    "false",
+    "*",
+  ]);
+  const { effective, inherited } = deriveRuleContext(
+    "https://arxiv.org/abs/2308.04079",
+    { personalRules }
+  );
+  expect(effective.skipPaperMetadata).toBe("false");
+  expect(inherited.skipPaperMetadata).toBe("true");
 });
 
 test("keeps an explicitly stored Tencent global rule", async () => {

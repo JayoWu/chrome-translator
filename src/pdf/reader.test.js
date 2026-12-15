@@ -1,6 +1,7 @@
 import { extractParagraphs } from "./paragraphs";
 import { isPdfTab, pdfUrl } from "./source";
 import { translateBlocks } from "./translate";
+import { fitOverlay } from "./typography";
 
 const viewport = { width: 600, convertToViewportPoint: (x, y) => [x, 800 - y] };
 function run(str, x, y, width = 235, height = 10) {
@@ -28,6 +29,58 @@ test("keeps two columns separate even when a taller heading overlaps the other c
   ]);
   expect(blocks[1]).toMatchObject({ left: 60, right: 295 });
 });
+test("keeps an indented opening line and its split word with the rest of the paragraph", () => {
+  const blocks = extractParagraphs(
+    [
+      run("The preceding paragraph ends here.", 60, 185, 195),
+      run(
+        "Part of this gap arises in methods that make each Gaus-",
+        72,
+        200,
+        223
+      ),
+      run("sian of the performer visible only within one interval", 60, 212),
+      run("between captured timestamps.", 60, 224, 120),
+      run("TweenGS addresses this gap by super-", 72, 240, 223),
+      run("vising every interval midpoint.", 60, 252, 155),
+    ],
+    { ...viewport, height: 800 },
+    2
+  );
+  expect(blocks).toHaveLength(3);
+  expect(blocks[1]).toMatchObject({ left: 60, right: 295, indent: 12 });
+  expect(blocks[1].text).toContain("each Gaussian of the performer");
+  expect(blocks[2].text).toContain("supervising every interval");
+});
+
+test("keeps Chinese body type stable across paragraphs, lists and zoom", () => {
+  const el = document.createElement("div");
+  Object.defineProperties(el, {
+    clientHeight: { value: 100 },
+    scrollHeight: {
+      get: () =>
+        (parseFloat(el.style.lineHeight) || 1.16) *
+        parseFloat(el.style.fontSize) *
+        4,
+    },
+  });
+  fitOverlay(el, { size: 9.96, indent: 12 }, 2, "zh-CN");
+  expect(el.style.textIndent).toBe("24px");
+  expect(parseFloat(el.style.fontSize)).toBeCloseTo(18.8);
+  expect(el.style.lineHeight).toBe("1.24");
+  fitOverlay(el, { size: 10.01 }, 1, "zh-TW");
+  expect(el.style.textIndent).toBe("");
+  expect(parseFloat(el.style.fontSize)).toBeCloseTo(9.4);
+  expect(el.style.lineHeight).toBe("1.5");
+  fitOverlay(el, { size: 11.96, heading: true }, 1, "zh-CN");
+  expect(el.style.fontSize).toBe("12px");
+  fitOverlay(el, { size: 10 }, 3, "zh-CN");
+  expect(el.scrollHeight).toBeLessThanOrEqual(el.clientHeight);
+  expect(parseFloat(el.style.fontSize)).toBeGreaterThan(19);
+  fitOverlay(el, { size: 10 }, 1, "en");
+  expect(el.style.lineHeight).toBe("");
+});
+
 test("joins inline runs and CJK lines but omits standalone equations and emails", () => {
   const blocks = extractParagraphs(
     [
@@ -102,8 +155,99 @@ test("preserves dense numeric tables and bibliographies while translating captio
   );
   expect(blocks.map((b) => b.text)).toEqual([
     "Table 1. Reconstruction error.",
-    "References",
     "A Appendix",
+  ]);
+});
+
+test("keeps the title and abstract but skips a comma-separated byline", () => {
+  const blocks = extractParagraphs(
+    [
+      run(
+        "3D Gaussian Splatting for Real-Time Radiance Field Rendering",
+        60,
+        80,
+        480,
+        18
+      ),
+      run(
+        "Bernhard Kerbl, Georgios Kopanas, Thomas Leimkühler, George Drettakis",
+        60,
+        125,
+        480
+      ),
+      run("Abstract", 250, 200, 85, 13),
+      run("We represent the scene with 3D Gaussians.", 60, 231),
+    ],
+    { ...viewport, height: 800 },
+    1
+  );
+  expect(blocks.map((b) => b.text)).toEqual([
+    "3D Gaussian Splatting for Real-Time Radiance Field Rendering",
+    "Abstract",
+    "We represent the scene with 3D Gaussians.",
+  ]);
+});
+
+test.each(["7 References", "BIBLIOGRAPHY", "Works Cited", "参考文献"])(
+  "skips an entire %s page without a translation call",
+  async (heading) => {
+    const blocks = extractParagraphs(
+      [
+        run(heading, 60, 80, 135, 14),
+        run("A. Smith and B. Miller. Graphics in robotics.", 60, 109),
+        run("Proceedings of the conference, 2024.", 73, 121),
+      ],
+      { ...viewport, height: 800 },
+      7
+    );
+    expect(blocks).toEqual([]);
+    const translate = jest.fn();
+    await translateBlocks({ ...params(), blocks, translate });
+    expect(translate).not.toHaveBeenCalled();
+  }
+);
+
+test("distinguishes numbered references from inline citations and resumes at an appendix", () => {
+  const blocks = extractParagraphs(
+    [
+      run("We follow the method in [20].", 60, 65),
+      run("[21] Alice Chen. Methods. 2024.", 60, 105),
+      run("[22] John Smith. Robotics. 2025.", 60, 135),
+      run("Appendix B", 60, 180, 125, 12),
+      run("Details of the experiment.", 60, 210),
+    ],
+    { ...viewport, height: 800 },
+    9
+  );
+  expect(blocks.map((b) => b.text)).toEqual([
+    "We follow the method in [20].",
+    "Appendix B",
+    "Details of the experiment.",
+  ]);
+});
+
+test("skips only repeated hanging references at the top of a mixed page", () => {
+  const blocks = extractParagraphs(
+    [
+      run(
+        "Alice Smith, Bob Jones, and Eric Brown. 2020. Robots.",
+        60,
+        80,
+        220,
+        7
+      ),
+      run("Proceedings of a robotics conference.", 69, 88, 200, 7),
+      run("Catherine Jones, David Wu, and Nora Chen.", 60, 104, 225, 7),
+      run("2021a. Learning representations. Journal of AI.", 69, 112, 210, 7),
+      run("A DETAILS OF GRADIENT COMPUTATION", 60, 155, 200, 10),
+      run("We now compute the partial derivatives.", 60, 181, 200, 9),
+    ],
+    { ...viewport, height: 800 },
+    13
+  );
+  expect(blocks.map((b) => b.text)).toEqual([
+    "A DETAILS OF GRADIENT COMPUTATION",
+    "We now compute the partial derivatives.",
   ]);
 });
 
