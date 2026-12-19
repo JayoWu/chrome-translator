@@ -171,6 +171,29 @@ test.each([OPT_TRANS_CHATGPT, OPT_TRANS_OPENAI])(
   }
 );
 
+test("stops repeated selection output across chunks without retrying", async () => {
+  fetchData.mockClear();
+  fetchStream.mockReturnValueOnce(
+    ["12 万亿", "亿亿", "亿亿亿"].map((content) =>
+      JSON.stringify({ choices: [{ delta: { content } }] })
+    )
+  );
+  const stream = handleTranslate(["$12 trillion"], {
+    apiSetting: resolveApiPromptSettings(
+      DEFAULT_API_LIST.find((api) => api.apiType === OPT_TRANS_CHATGPT)
+    ),
+    priority: "selection",
+    from: "English",
+    to: "Chinese",
+    fromLang: "en",
+    toLang: "zh-CN",
+  });
+  await expect(stream.next()).rejects.toMatchObject({
+    name: "TranslationLoopError",
+  });
+  expect(fetchData).not.toHaveBeenCalled();
+});
+
 describe("OpenAI article completeness", () => {
   const setting = resolveApiPromptSettings(
     DEFAULT_API_LIST.find((item) => item.apiType === OPT_TRANS_OPENAI)

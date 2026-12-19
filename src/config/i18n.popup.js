@@ -55,6 +55,21 @@ const labels = {
     "Translation failed. Please try again.",
     "翻譯失敗，請重試",
   ],
+  translation_repeating: [
+    "检测到 AI 重复输出，已停止本次翻译。",
+    "Translation stopped because the AI kept repeating itself.",
+    "偵測到 AI 重複輸出，已停止本次翻譯。",
+  ],
+  selection_pin: [
+    "固定窗口，点击外部时保持打开",
+    "Keep open on outside clicks",
+    "固定視窗，點擊外部時保持開啟",
+  ],
+  selection_unpin: [
+    "取消固定，点击外部即可关闭",
+    "Unpin to close on outside clicks",
+    "取消固定，點擊外部即可關閉",
+  ],
   popup_text_auto_badge: ["自动", "Auto", "自動"],
   popup_text_source_placeholder: [
     "输入要翻译的文本",

@@ -124,7 +124,7 @@ describe.each(["document", "shadow"])("TranBox header in %s", (scope) => {
 
     expect(header()).not.toBeNull();
     expect(actions().map((button) => button.getAttribute("title"))).toEqual([
-      "btn_tip_click_away",
+      "selection_unpin",
       "more",
       "close",
     ]);
@@ -362,7 +362,8 @@ describe.each(["document", "shadow"])("TranBox header in %s", (scope) => {
 
   test("toggle state is exposed to assistive tech", () => {
     render({ hideClickAway: true, simpleStyle: true, followSelection: true });
-    expect(actions()[0].getAttribute("aria-pressed")).toBe("true");
+    expect(actions()[0].getAttribute("aria-pressed")).toBe("false");
+    expect(actions()[0].title).toBe("selection_pin");
 
     openMenu();
     expect(menuItems()[1].getAttribute("aria-checked")).toBe("true");

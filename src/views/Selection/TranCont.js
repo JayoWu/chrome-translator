@@ -265,7 +265,11 @@ export default function TranCont({
   const i18n = useI18n();
   const [trText, setTrText] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [requestError, setError] = useState("");
+  const error =
+    requestError === "TranslationLoopError"
+      ? i18n("translation_repeating")
+      : requestError;
   const [attemptRevision, setAttemptRevision] = useState(requestRevision);
   const [retryRevision, setRetryRevision] = useState(0);
   const requestPendingRef = useRef(false);
@@ -402,7 +406,10 @@ export default function TranCont({
         }
 
         if (active) {
-          setError(err.message);
+          setTrText("");
+          setError(
+            err.name === "TranslationLoopError" ? err.name : err.message
+          );
         }
       } finally {
         if (active) {
@@ -444,6 +451,17 @@ export default function TranCont({
   const resultLabel = `${i18n("translated_text")} - ${
     apiSetting.apiName || apiSetting.apiSlug
   }`;
+  const retryButton = (
+    <button
+      type="button"
+      className={isPopup ? "kt-popup-text-result__retry" : "kt-selection-retry"}
+      onPointerDown={onActionPointerDown}
+      onClick={() => setRetryRevision((revision) => revision + 1)}
+    >
+      <ReplayRoundedIcon fontSize="inherit" />
+      {i18n("retry")}
+    </button>
+  );
 
   if (isPopup) {
     const hasResult = Boolean(trText.trim() && !error);
@@ -521,15 +539,7 @@ export default function TranCont({
           {error ? (
             <div className="kt-popup-text-result__error" role="alert">
               <p>{popupError}</p>
-              <button
-                type="button"
-                className="kt-popup-text-result__retry"
-                onPointerDown={onActionPointerDown}
-                onClick={() => setRetryRevision((revision) => revision + 1)}
-              >
-                <ReplayRoundedIcon fontSize="inherit" />
-                {i18n("retry")}
-              </button>
+              {retryButton}
             </div>
           ) : (
             <>
@@ -590,7 +600,9 @@ export default function TranCont({
           {apiSetting.apiName || apiSetting.apiSlug}
         </span>
         {error ? (
-          <span role="alert">{formatPopupError(error, i18n)}</span>
+          <span role="alert">
+            {formatPopupError(error, i18n)} {retryButton}
+          </span>
         ) : (
           trText || (loading && <CircularProgress size={13} />)
         )}
@@ -600,23 +612,28 @@ export default function TranCont({
 
   if (simpleStyle) {
     return (
-      <Box aria-live="polite" aria-busy={loading}>
+      <Box
+        className="kt-selection-simple"
+        aria-live="polite"
+        aria-busy={loading}
+      >
+        <span className="kt-word-provider">
+          {apiSetting.apiName || apiSetting.apiSlug}
+          {loading && (
+            <CircularProgress
+              size={12}
+              aria-label={i18n("popup_translating")}
+            />
+          )}
+        </span>
         {error ? (
-          <Alert severity="error">{error}</Alert>
+          <Alert severity="error" action={retryButton}>
+            {formatPopupError(error, i18n)}
+          </Alert>
         ) : trText ? (
-          <Stack direction="row" spacing={1} alignItems="flex-start">
-            <Box sx={{ width: 12, height: 12, flex: "0 0 auto", mt: "0.35em" }}>
-              {loading && (
-                <CircularProgress
-                  size={12}
-                  aria-label={i18n("popup_translating")}
-                />
-              )}
-            </Box>
-            <Typography style={{ whiteSpace: "pre-line" }}>{trText}</Typography>
-          </Stack>
-        ) : loading ? (
-          <CircularProgress size={16} />
+          <Typography lang={toLang} style={{ whiteSpace: "pre-line" }}>
+            {trText}
+          </Typography>
         ) : null}
       </Box>
     );
@@ -643,6 +660,7 @@ export default function TranCont({
         minRows={isPlayground ? 4 : undefined}
         maxRows={10}
         inputProps={{
+          lang: toLang,
           className: "kt-resizable-textarea",
           style: {
             resize: gripStyle === "hidden" ? "vertical" : "none",
@@ -667,6 +685,7 @@ export default function TranCont({
           },
         }}
         value={trText}
+        error={Boolean(error)}
         helperText={error}
         InputProps={{
           ...resultHeightLock.rootProps,
@@ -695,18 +714,9 @@ export default function TranCont({
                 className={
                   isPlayground
                     ? "kt-translation-text-field__actions"
-                    : undefined
+                    : "kt-selection-field-actions"
                 }
                 direction="row"
-                sx={
-                  isPlayground
-                    ? undefined
-                    : {
-                        position: "absolute",
-                        right: 0,
-                        top: 0,
-                      }
-                }
               >
                 {/* Copy the current translation, including partial text during streaming. */}
                 {trText && (
@@ -737,6 +747,7 @@ export default function TranCont({
           ),
         }}
       />
+      {error && retryButton}
       {/* Announce completed results without repeating every streaming chunk. */}
       <Box
         role="status"

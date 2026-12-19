@@ -905,18 +905,9 @@ export default function TranForm({
                       className={
                         isPlaygound
                           ? "kt-translation-text-field__actions"
-                          : undefined
+                          : "kt-selection-field-actions"
                       }
                       direction="row"
-                      sx={
-                        isPlaygound
-                          ? undefined
-                          : {
-                              position: "absolute",
-                              right: 0,
-                              top: 0,
-                            }
-                      }
                     >
                       {editMode && editText !== text ? (
                         /* Show the submit checkmark while editing. */

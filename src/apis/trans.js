@@ -1,4 +1,5 @@
 import { CHATGPT_URL } from "../libs/chatgpt";
+import { checkTranslationLoop } from "./repetition";
 import queryString from "query-string";
 import {
   OPT_TRANS_GOOGLE,
@@ -1824,6 +1825,14 @@ export const genTransReq = async ({ reqHook, ...args }) => {
         .join("\n");
     }
 
+    if (
+      args.priority === "selection" &&
+      apiType === OPT_TRANS_CHATGPT &&
+      /\d/.test(texts[0])
+    ) {
+      baseSystemPrompt +=
+        "\nPreserve numeric values. Keep unfamiliar large amounts and their units verbatim.";
+    }
     args.systemPrompt = baseSystemPrompt;
     args.userPrompt = events
       ? buildSubtitleUserPrompt({
@@ -2287,6 +2296,7 @@ export const handleDict = async ({
           if (!delta) continue;
 
           fullContent += delta;
+          checkTranslationLoop(fullContent, text, delta);
           // 流式模型可能先输出 Markdown 代码围栏，边流式展示边剥离可避免 UI 闪出 ```。
           fullContent = stripMarkdownCodeBlock(fullContent, true);
           onStreamChunk({ markdown: fullContent });
@@ -2303,7 +2313,7 @@ export const handleDict = async ({
 
       return markdown;
     } catch (err) {
-      if (err?.name === "AbortError") {
+      if (err?.name === "AbortError" || err?.name === "TranslationLoopError") {
         throw err;
       }
 
@@ -2464,6 +2474,7 @@ export async function* handleTranslate(
   const getRequest = (requestUseStream) =>
     genTransReq({
       ...apiSetting,
+      priority,
       texts,
       from,
       to,
@@ -2549,7 +2560,11 @@ export async function* handleTranslate(
       }
       return;
     } catch (err) {
-      if (err?.name === "AbortError" || err instanceof TranslationLengthError) {
+      if (
+        err?.name === "AbortError" ||
+        err?.name === "TranslationLoopError" ||
+        err instanceof TranslationLengthError
+      ) {
         throw err;
       }
       kissLog("translate stream failed, fallback to non-stream", err);
@@ -2626,6 +2641,8 @@ async function* handleTranslateStreamInternal(
 
         if (delta) {
           fullContent += delta;
+          if (priority === "selection")
+            checkTranslationLoop(fullContent, texts[0], delta);
           fullContent = stripMarkdownCodeBlock(fullContent, true);
 
           if (!useBatchFetch) {

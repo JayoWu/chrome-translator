@@ -238,6 +238,7 @@ export default function useSelectionController({
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const selectionRootRef = useRef(document);
   const pendingSelectionRef = useRef(null);
+  const selectionVersion = useRef(0);
 
   const getActiveSelection = useCallback(
     () => selectionRootRef.current?.getSelection?.() || window.getSelection(),
@@ -341,7 +342,7 @@ export default function useSelectionController({
   );
 
   const processSelectionSnapshot = useCallback(
-    async (snapshot) => {
+    async (snapshot, version) => {
       if (!snapshot?.text) {
         setShowBtn(false);
         return;
@@ -351,7 +352,9 @@ export default function useSelectionController({
       setSelText(snapshot.text);
 
       // 目标语言/纯数字命中时，统一禁用划词按钮与翻译框弹出
-      if (await shouldSuppressSelection(snapshot.text)) {
+      const suppressed = await shouldSuppressSelection(snapshot.text);
+      if (version !== selectionVersion.current) return;
+      if (suppressed) {
         setShowBtn(false);
         setShowBox(false);
         return;
@@ -426,7 +429,7 @@ export default function useSelectionController({
 
   const handleSelectionEvent = useCallback(
     async (e) => {
-      if (e.button === 2) return;
+      if (e.button != null && e.button !== 0) return;
       if (isTranButtonEvent(e)) return;
 
       const isFromTranbox = isTranboxEvent(e);
@@ -439,7 +442,9 @@ export default function useSelectionController({
         : document;
 
       const pointerPosition = getPointerPosition(e);
+      const version = ++selectionVersion.current;
       await sleep(isFromTranbox ? 0 : 16);
+      if (version !== selectionVersion.current) return;
 
       selectionRootRef.current = selectionRoot;
 
@@ -453,7 +458,7 @@ export default function useSelectionController({
         target
       );
 
-      await processSelectionSnapshot(snapshot);
+      await processSelectionSnapshot(snapshot, version);
     },
     [createSelectionSnapshot, processSelectionSnapshot]
   );
@@ -528,18 +533,17 @@ export default function useSelectionController({
   }, [handleSelectionEvent, triggerMode]);
 
   useEffect(() => {
-    if (!hideClickAway) return;
-
+    if (!hideClickAway || !showBox) return;
     const handleHideBox = (e) => {
-      // Keep panel controls and the click that opens the panel interactive.
-      if (isTranboxEvent(e) || isTranButtonEvent(e)) return;
+      if (e.button !== 0 || isTranboxEvent(e) || isTranButtonEvent(e)) return;
+      // Cancel the delayed mouseup handler so it cannot reopen this panel.
+      selectionVersion.current++;
+      setShowBtn(false);
       setShowBox(false);
     };
-    window.addEventListener("click", handleHideBox);
-    return () => {
-      window.removeEventListener("click", handleHideBox);
-    };
-  }, [hideClickAway]);
+    window.addEventListener("click", handleHideBox, true);
+    return () => window.removeEventListener("click", handleHideBox, true);
+  }, [hideClickAway, showBox]);
 
   // 监听翻译框内交互事件（单击/双击选中文本触发新翻译）
   useEffect(() => {

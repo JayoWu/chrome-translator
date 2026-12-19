@@ -194,8 +194,8 @@ export default function TranslationPanelHeader({
         {/* Lock the panel against outside clicks. */}
         {setHideClickAway && (
           <IconButton
-            title={i18n("btn_tip_click_away")}
-            aria-pressed={hideClickAway}
+            title={i18n(hideClickAway ? "selection_pin" : "selection_unpin")}
+            aria-pressed={!hideClickAway}
             onClick={() => setHideClickAway((pre) => !pre)}
           >
             {hideClickAway ? <LockOpenIcon /> : <LockIcon />}

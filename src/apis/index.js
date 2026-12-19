@@ -1,3 +1,4 @@
+import { checkTranslationLoop } from "./repetition";
 import queryString from "query-string";
 import { fetchData } from "../libs/fetch";
 import {
@@ -894,12 +895,15 @@ export const apiTranslate = async ({
     getTranslatePromptCacheScope(apiSetting),
     glossary
   );
+  const guardSelection =
+    priority === "selection" && API_SPE_TYPES.ai.has(apiType);
   const cacheOpts = {
     apiSlug,
     text,
     fromLang,
     toLang,
     textFormat,
+    ...(guardSelection && { selection: 1 }),
     translateVariants,
     version: [v1, v2].join("."),
     promptSig,
@@ -1046,6 +1050,7 @@ export const apiTranslate = async ({
   }
 
   trText = restoreTranslation(trText);
+  if (guardSelection) checkTranslationLoop(trText, text);
 
   if (!trText) {
     throw new Error("translate api got empty trtext");
@@ -1164,6 +1169,7 @@ export const apiDict = async ({
     signal,
   });
 
+  checkTranslationLoop(markdown, text);
   if (useCache) {
     putHttpCachePolyfill(cacheInput, null, { markdown });
   }

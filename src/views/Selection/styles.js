@@ -12,6 +12,25 @@
 export const SELECTION_STYLES = String.raw`
 .KT-draggable { overflow: visible !important; border-radius: 16px !important; animation: kt-m3-rise .16s var(--kt-spring); }
 .KT-draggable-header { overflow: visible; }
+.KT-draggable .kt-translation-panel__body { overscroll-behavior: contain; }
+.KT-draggable .kt-selection-field-actions { flex: none; align-self: flex-start; margin: -4px 0; }
+.KT-draggable .kt-resizable-text-field textarea { min-width: 0; }
+.KT-draggable .kt-translation-source textarea,
+.KT-draggable .kt-translation-result textarea,
+.KT-draggable .kt-selection-simple .MuiTypography-root {
+  font: 400 14px/1.7 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.KT-draggable .kt-translation-result textarea[lang|="zh"] { line-break: strict; }
+.KT-draggable .kt-translation-result .MuiInputBase-root { background: var(--kt-sf1); border-radius: 12px; }
+.KT-draggable .kt-translation-result .MuiInputLabel-root { color: var(--kt-pri); font-weight: 600; }
+.kt-selection-simple { min-width: 0; overflow-wrap: anywhere; }
+.kt-selection-simple .kt-word-provider { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.kt-translation-result > .kt-selection-retry { margin: 6px 8px 0; }
+.kt-selection-simple + .kt-selection-simple { border-top: 1px solid var(--kt-linev); padding-top: 8px; }
+.kt-selection-retry { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 0; border-radius: 8px; background: var(--kt-pric); color: var(--kt-onpric); font: 600 12px/1.5 system-ui; cursor: pointer; vertical-align: middle; }
+.kt-selection-retry:hover { text-decoration: underline; }
 
 .kt-word-toggle { display: flex; align-items: center; gap: 5px; min-width: 0; margin-inline-end: auto; padding: 5px 7px; border: 0; border-radius: 8px; background: transparent; color: var(--kt-pri); cursor: pointer; font: 600 12px/1.4 system-ui; }
 .kt-word-toggle svg { width: 17px; height: 17px; }

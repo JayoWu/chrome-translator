@@ -251,12 +251,20 @@ describe("useSelectionController", () => {
 
   test.each([true, false])(
     "outside clicks respect hideClickAway=%s even while text stays selected",
-    (hideClickAway) => {
-      const controller = renderController({ hideClickAway });
-      currentSelection = makeSelection("library", createParagraph("library"));
-
+    async (hideClickAway) => {
+      const controller = renderController({
+        hideClickAway,
+        triggerMode: "select",
+      });
+      const page = createParagraph("library");
+      page.addEventListener("click", (e) => e.stopPropagation());
+      currentSelection = makeSelection("library", page);
       act(() => controller.state.handleOpenTranbox("library"));
-      act(() => document.body.click());
+      await dispatchWindowMouseup(0);
+      await act(async () => {
+        page.click();
+        jest.advanceTimersByTime(20);
+      });
 
       expect(controller.state.showBox).toBe(!hideClickAway);
       act(() => controller.root.unmount());

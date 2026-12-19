@@ -44,7 +44,11 @@ export default function AiDictCont({
   const i18n = useI18n();
   const [markdown, setMarkdown] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [requestError, setError] = useState("");
+  const error =
+    requestError === "TranslationLoopError"
+      ? i18n("translation_repeating")
+      : requestError;
   const apiSettingKey = JSON.stringify(apiSetting || {});
 
   useEffect(() => {
@@ -110,7 +114,10 @@ export default function AiDictCont({
         }
 
         if (active) {
-          setError(err.message);
+          setMarkdown("");
+          setError(
+            err.name === "TranslationLoopError" ? err.name : err.message
+          );
         }
       } finally {
         if (active) {

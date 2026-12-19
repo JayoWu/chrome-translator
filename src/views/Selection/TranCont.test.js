@@ -950,6 +950,28 @@ describe("TranCont", () => {
     act(() => root.unmount());
   });
 
+  test("clears the rejected partial amount and offers a single-provider retry", async () => {
+    apiTranslate
+      .mockImplementationOnce(async ({ onStreamChunk }) => {
+        onStreamChunk({ text: "12 万亿亿亿", isComplete: false });
+        throw Object.assign(new Error("loop"), {
+          name: "TranslationLoopError",
+        });
+      })
+      .mockResolvedValueOnce({ trText: "12 万亿美元" });
+    const { container, root } = renderTranCont();
+    await flushEffects();
+    expect(container.querySelector("textarea").value).toBe("");
+    expect(container.querySelector("[data-copy-text]")).toBeNull();
+    expect(container.textContent).toContain("translation_repeating");
+    expect(apiTranslate).toHaveBeenCalledTimes(1);
+    act(() => container.querySelector(".kt-selection-retry").click());
+    await flushEffects();
+    expect(container.querySelector("textarea").value).toBe("12 万亿美元");
+    expect(apiTranslate).toHaveBeenCalledTimes(2);
+    act(() => root.unmount());
+  });
+
   test("keeps the copy action hidden until translation text exists", async () => {
     const deferred = createDeferred();
     apiTranslate.mockReturnValueOnce(deferred.promise);
